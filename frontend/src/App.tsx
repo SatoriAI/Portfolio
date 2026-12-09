@@ -4,7 +4,6 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import PageLayout from "@/components/layout/PageLayout";
 import ScrollToTop from "@/components/ScrollToTop";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { redirects } from "@/config/navigation";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { VexProvider } from "@/contexts/VexContext";
@@ -47,10 +46,7 @@ const App = ({
 }) => (
   <QueryClientProvider client={queryClient}>
     <SettingsProvider language={language}>
-      <VexProvider>
-        <Sonner />
-        {children}
-      </VexProvider>
+      <VexProvider>{children}</VexProvider>
     </SettingsProvider>
   </QueryClientProvider>
 );
