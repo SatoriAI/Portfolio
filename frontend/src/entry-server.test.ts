@@ -65,6 +65,7 @@ describe("the page render at build time", () => {
     // The chunks the page is taken over with, for the build to link.
     expect(modules).toEqual([
       "src/pages/WorkshopArticle.tsx",
+      "src/utils/copy/pl.ts",
       `src/content/workshop/${slug}.pl.md`,
     ]);
     const text = textOf(html);

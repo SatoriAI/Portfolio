@@ -7,14 +7,14 @@ import type { Language } from "@/lib/locale";
 import { prefetchArticleText, seedLists } from "@/lib/queries";
 import { type ListName, pickLists, type Snapshot } from "@/lib/snapshot";
 import { articlesFor } from "@/lib/workshop";
-
-import Index from "./Index";
+import { copyModule, loadCopy } from "@/utils/translations";
 
 // The pages that load when navigated to, each its own chunk. Through a glob
 // rather than import() calls, so a page's source file, which names its chunk
 // in the build's manifest (see scripts/prerender.mjs), and its loader are one
 // key. Vite reads this call at build time, so its options must be literals.
 const LOADERS = import.meta.glob<{ default: ComponentType }>([
+  "./Index.tsx",
   "./Experience.tsx",
   "./Academic.tsx",
   "./ResearchThreadPage.tsx",
@@ -47,18 +47,19 @@ export const NotFound = chunk("./NotFound.tsx");
 
 /**
  * The pages by path, written once, without a language: the router's
- * basename carries `/pl`. The landing page ships in the main chunk so first
- * paint never waits on a second request; the others load when navigated to.
+ * basename carries `/pl`. Every page is its own chunk, the landing page's
+ * too: a first visit is drawn from the page's HTML, which links the chunk to
+ * load beside the main one, so no page waits on another's code.
  * `lists` are the backend's lists the page reads (lib/queries.ts), which its
  * HTML is rendered with and carries; a list left out would only be fetched
  * in the browser, and the page would show it loading on both sides.
  */
 export const PAGES: readonly {
   path: string;
-  Page: ComponentType & { preload?: () => Promise<void>; module?: string };
+  Page: ReturnType<typeof chunk>;
   lists?: readonly ListName[];
 }[] = [
-  { path: "/", Page: Index, lists: ["projects"] },
+  { path: "/", Page: chunk("./Index.tsx"), lists: ["projects"] },
   {
     path: "/experience",
     Page: chunk("./Experience.tsx"),
@@ -73,11 +74,11 @@ export const PAGES: readonly {
 
 /**
  * What the page at `path` (the router's, without the language prefix)
- * needs before it can render in full, put into `queryClient`: its chunk, a
- * workshop piece's text, and its lists from `snapshot` (the build's whole
- * one, or the part of it the page's HTML carries). Both entries await it,
- * so the build writes the whole page and the browser takes over the same
- * page at once. Answers the source modules it loaded beyond the main chunk,
+ * needs before it can render in full, put into `queryClient`: its chunk,
+ * its language's copy, a workshop piece's text, and its lists from
+ * `snapshot` (the build's whole one, or the part of it the page's HTML
+ * carries). Both entries await it, so the build writes the whole page and
+ * the browser takes over the same page at once. Answers the source modules it loaded beyond the main chunk,
  * for the build to link from the page's HTML, and the lists it seeded, for
  * the build to write into it.
  */
@@ -99,8 +100,12 @@ export const preparePage = async (
   const piece = slug
     ? articlesFor(workshopArticles, language, { drafts: showDrafts }).find((p) => p.slug === slug)
     : undefined;
-  await Promise.all([Page.preload?.(), piece && prefetchArticleText(queryClient, piece)]);
-  const modules = [Page.module, piece && articleModule(piece)].filter(
+  await Promise.all([
+    Page.preload(),
+    loadCopy(language),
+    piece && prefetchArticleText(queryClient, piece),
+  ]);
+  const modules = [Page.module, copyModule(language), piece && articleModule(piece)].filter(
     (module) => module !== undefined,
   );
   return { modules, lists };

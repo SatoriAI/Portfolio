@@ -256,7 +256,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* Overlays (the sheet, dialogs, tooltips, tab panels) enter and leave
+    /* Overlays (the sheet, dialogs, tab panels) enter and leave
        through tailwindcss-animate's keyframes, which read these variables:
        pinned here, they still fade but never slide or grow. */
     *,
