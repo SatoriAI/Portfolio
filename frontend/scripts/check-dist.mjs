@@ -2,9 +2,11 @@
 // test sees. Every address in the sitemap must have its file, and every page
 // must name its language (Polish under pl/) and its canonical address, and its
 // alternates in both languages and x-default (a workshop piece written in one
-// language only has none), and carry its content in the root (with no list
-// still loading, when the build had the API's lists); 404.html must
-// name no address at all, and leave the root empty; and no file
+// language only has none), and the workshop's feed in its language, and
+// carry its content in the root (with no list still loading, when the build
+// had the API's lists, or had to: REQUIRE_SNAPSHOT=1, as in production);
+// 404.html must carry the not-found page's title, name no address at all,
+// and leave the root empty; each feed must be well-formed XML; and no file
 // may carry a script that runs from inline, nor a theme baked into <html>,
 // nor lack boot.js (theme and language before the first paint), nor link a
 // file in assets/ the build did not write. An inline
@@ -12,6 +14,7 @@
 // policy (script-src 'self').
 import { access, readdir, readFile } from "fs/promises";
 import path from "path";
+import { pathToFileURL } from "url";
 
 const dist = process.argv[2] ?? "dist";
 const exists = (file) =>
@@ -21,6 +24,8 @@ const exists = (file) =>
   );
 const DATA_SCRIPTS = new Set(["application/json", "application/ld+json"]);
 const HREFLANGS = ["en", "pl", "x-default"];
+const FEEDS = { en: "workshop/feed.xml", pl: "pl/workshop/feed.xml" };
+const { notFoundHead } = await import(pathToFileURL(path.resolve("dist-ssr/entry-server.js")).href);
 
 const files = (await readdir(dist, { recursive: true }))
   .filter((name) => name.endsWith(".html"))
@@ -28,6 +33,9 @@ const files = (await readdir(dist, { recursive: true }))
 const problems = [];
 // Written by the prerender when it had the API's lists (src/lib/snapshot.ts).
 const snapshot = await exists(path.join(dist, "snapshot.json"));
+// Set where a build without the lists must not deploy (scripts/prerender.mjs).
+const required = process.env.REQUIRE_SNAPSHOT === "1";
+if (required && !snapshot) problems.push("snapshot.json: missing, though this build requires it");
 
 for (const file of files) {
   const html = await readFile(path.join(dist, file), "utf8");
@@ -57,6 +65,8 @@ for (const file of files) {
   // the app renders whichever address it was opened at.
   const empty = html.includes('<div id="root"></div>');
   if (file === "404.html") {
+    if (/<title>([^<]*)<\/title>/.exec(html)?.[1] !== notFoundHead.title)
+      fail(`not titled "${notFoundHead.title}"`);
     if (canonicals || hreflangs.length || /property="og:(url|locale)/.test(html))
       fail("names an address, though it answers for every unknown one");
     if (!empty) fail("a rendered page, though it answers for every unknown address");
@@ -65,10 +75,15 @@ for (const file of files) {
   if (empty) fail("an empty root");
   // With the API's lists in hand, a page still loading one reads a list its
   // route does not name (src/pages/routes.ts).
-  if (snapshot && html.includes('data-status="loading"'))
+  if ((snapshot || required) && html.includes('data-status="loading"'))
     fail("a list loading, though the build had it");
   // A file under pl/ is the Polish page, any other the English one.
   const language = file.startsWith("pl/") ? "pl" : "en";
+  // Its type first, so the hreflang check above can never count it.
+  const feed = new RegExp(
+    `<link rel="alternate" type="application/atom\\+xml" [^>]*href="https://[^"/]+/${FEEDS[language]}"`,
+  );
+  if (!feed.test(html)) fail(`no link to ${FEEDS[language]}`);
   if (!html.includes(`<html lang="${language}">`)) fail(`not <html lang="${language}">`);
   if (canonicals !== 1) fail(`${canonicals} canonical links`);
   const complete = hreflangs.join() === HREFLANGS.join();
@@ -96,6 +111,40 @@ for (const file of files.filter((name) => name !== "404.html" && !listed.include
   if (!canonical || new URL(canonical).pathname === own)
     problems.push(`${file}: a page the sitemap does not list`);
 }
+/**
+ * Whether `xml` is well-formed as far as a feed needs: one root, every
+ * element closed in order, every attribute quoted, and no stray `<` or bare
+ * `&` in the text, which is what an unescaped title would leave.
+ */
+const wellFormed = (xml) => {
+  const TAG = /<(\/?)([\w:-]+)(?:\s+[\w:-]+="[^"<]*")*\s*(\/?)>/g;
+  const body = xml.replace(/^<\?xml [^?]*\?>\s*/, "");
+  const open = [];
+  let roots = 0;
+  for (const [, closing, name, empty] of body.matchAll(TAG)) {
+    if (closing) {
+      if (open.pop() !== name) return false;
+    } else {
+      if (open.length === 0) roots += 1;
+      if (!empty) open.push(name);
+    }
+  }
+  const text = body.replace(TAG, "");
+  return (
+    open.length === 0 &&
+    roots === 1 &&
+    !text.includes("<") &&
+    !/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);)/i.test(text)
+  );
+};
+
+for (const file of Object.values(FEEDS)) {
+  const xml = await readFile(path.join(dist, file), "utf8").catch(() => null);
+  if (xml === null) problems.push(`${file}: missing`);
+  else if (!xml.includes('<feed xmlns="http://www.w3.org/2005/Atom"') || !wellFormed(xml))
+    problems.push(`${file}: not a well-formed Atom feed`);
+}
+
 if (problems.length) {
   console.error(`check-dist: ${problems.length} problem(s)\n${problems.join("\n")}`);
   process.exit(1);

@@ -46,21 +46,39 @@ export const pageFile = (address: string) =>
   address === "/" ? "index.html" : `${address.slice(1)}/index.html`;
 
 /**
- * One `<url>` per canonical address, with the page in each of its languages
- * and x-default. A piece's address in a language it was not written in names
- * the other as canonical, so only that one is listed.
+ * When the page at `path` last changed, as far as the site knows: a piece's
+ * `date`, the later of its two where it was written in both languages and
+ * they differ. Nothing for any other page: its content is the code's and
+ * the API's, which no date in the repo follows, and a sitemap that stamped
+ * the build's time on every page would only teach a crawler to ignore it.
  */
-export const sitemapXml = (heads: readonly PageHead[]) => {
-  const canonical = new Map<string, PageHead>();
-  for (const head of heads) if (head.canonical) canonical.set(head.canonical, head);
+export const lastModified = (path: string, pieces: readonly ArticleHeader[]) => {
+  const slug = /^\/workshop\/([^/]+)$/.exec(path)?.[1];
+  return pieces
+    .filter((piece) => !piece.draft && piece.slug === slug)
+    .map((piece) => piece.date)
+    .sort()
+    .pop();
+};
+
+/**
+ * One `<url>` per canonical address, with the page in each of its languages
+ * and x-default, and when it last changed where that is known. A piece's
+ * address in a language it was not written in names the other as
+ * canonical, so only that one is listed.
+ */
+export const sitemapXml = (pages: readonly { head: PageHead; lastmod?: string }[]) => {
+  const canonical = new Map<string, { head: PageHead; lastmod?: string }>();
+  for (const page of pages) if (page.head.canonical) canonical.set(page.head.canonical, page);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
-    ...[...canonical].map(([loc, { alternates }]) =>
+    ...[...canonical].map(([loc, { head, lastmod }]) =>
       [
         "  <url>",
         `    <loc>${loc}</loc>`,
-        ...alternates.map(
+        ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
+        ...head.alternates.map(
           ({ hreflang, href }) =>
             `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`,
         ),
@@ -84,6 +102,7 @@ export const localizedRedirects = (redirects: readonly { from: string; to: strin
 type Route = { source: string; destination: string };
 type Headers = { source: string; headers: { key: string; value: string }[] };
 type ServeConfig = {
+  trailingSlash?: boolean;
   headers?: Headers[];
   rewrites?: Route[];
   redirects?: (Route & { type: number })[];
@@ -108,12 +127,41 @@ const CACHE_HEADERS: Headers[] = [
 ];
 
 /**
+ * The workshop's feeds (lib/workshopFeed.ts), as a reader's software expects
+ * them, and asked about again like a page, so a new piece shows at once.
+ */
+const FEED_HEADERS: Headers[] = LANGUAGES.map((language) => ({
+  source: localizedPath(language, "/workshop/feed.xml").slice(1),
+  headers: [
+    { key: "Content-Type", value: "application/atom+xml; charset=utf-8" },
+    { key: "Cache-Control", value: "no-cache" },
+  ],
+}));
+
+/**
+ * Files for machines, kept out of search results: the snapshot the next
+ * build reads and Vex's knowledge, which the backend fetches. Not barred in
+ * robots.txt, which would not keep a linked address out of an index and
+ * would stop a crawler seeing this header at all.
+ */
+const NOINDEX_HEADERS: Headers[] = [SNAPSHOT_FILE, "vex-kb/*.json"].map((source) => ({
+  source,
+  headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+}));
+
+const OUR_HEADERS = [...CACHE_HEADERS, ...FEED_HEADERS, ...NOINDEX_HEADERS];
+
+/**
  * `serve.json` with the site's routes merged into `config`, the settings
  * another step may already have written. Each address is answered with its
- * own file (the server matches a source with its trailing slash removed and
- * in any case, so `/Experience/` is `/experience`; with directory listing
- * off, a folder the build wrote is answered only through these), each old
- * address with a 301. A route or header already there for one of these
+ * own file (the server matches a source in any case, so `/Experience` opens
+ * `/experience`; with directory listing off, a folder the build wrote is
+ * answered only through these), each old address with a 301, and so is an
+ * address with a trailing slash or its file's name (`/pl/`,
+ * `/experience/index.html`), to the one form the site links to. The case is
+ * left to the canonical tag: the server matches a redirect's source in any
+ * case too, so `/Experience` to `/experience` would answer `/experience`
+ * with itself, forever. A route or header already there for one of these
  * sources is replaced, so merging twice gives the same file.
  */
 export const serveConfig = (
@@ -121,10 +169,14 @@ export const serveConfig = (
   addresses: readonly string[],
   redirects: readonly { from: string; to: string }[],
 ): ServeConfig => {
+  const moved = [
+    ...redirects,
+    ...addresses.map((address) => ({ from: `/${pageFile(address)}`, to: address })),
+  ];
   const ours = new Set([
     ...addresses,
-    ...redirects.map((redirect) => redirect.from),
-    ...CACHE_HEADERS.map((entry) => entry.source),
+    ...moved.map((redirect) => redirect.from),
+    ...OUR_HEADERS.map((entry) => entry.source),
   ]);
   const theirs = <R extends { source: string }>(routes: R[] = []) =>
     routes.filter((route) => !ours.has(route.source));
@@ -133,10 +185,12 @@ export const serveConfig = (
     // No `/404` or `/index` aliases, and no listing of a folder such as /fonts/.
     cleanUrls: false,
     directoryListing: false,
-    headers: [...theirs(config.headers), ...CACHE_HEADERS],
+    // Checked before any route, and never for `/` itself.
+    trailingSlash: false,
+    headers: [...theirs(config.headers), ...OUR_HEADERS],
     redirects: [
       ...theirs(config.redirects),
-      ...redirects.map(({ from, to }) => ({ source: from, destination: to, type: 301 })),
+      ...moved.map(({ from, to }) => ({ source: from, destination: to, type: 301 })),
     ],
     rewrites: [
       ...theirs(config.rewrites),
