@@ -9,12 +9,17 @@ import { type ListName, pickLists, type Snapshot } from "@/lib/snapshot";
 import { articlesFor } from "@/lib/workshop";
 import { copyModule, loadCopy } from "@/utils/translations";
 
+// Home stays in the main chunk. As a chunk of its own it saved the other
+// pages 35 kB gzip but cost the landing page its LCP: 2.46 s against 3.24 s
+// in Lighthouse's mobile run, waiting on two dozen small chunks before the
+// hero could show.
+import Index from "./Index";
+
 // The pages that load when navigated to, each its own chunk. Through a glob
 // rather than import() calls, so a page's source file, which names its chunk
 // in the build's manifest (see scripts/prerender.mjs), and its loader are one
 // key. Vite reads this call at build time, so its options must be literals.
 const LOADERS = import.meta.glob<{ default: ComponentType }>([
-  "./Index.tsx",
   "./Experience.tsx",
   "./Academic.tsx",
   "./ResearchThreadPage.tsx",
@@ -47,19 +52,18 @@ export const NotFound = chunk("./NotFound.tsx");
 
 /**
  * The pages by path, written once, without a language: the router's
- * basename carries `/pl`. Every page is its own chunk, the landing page's
- * too: a first visit is drawn from the page's HTML, which links the chunk to
- * load beside the main one, so no page waits on another's code.
+ * basename carries `/pl`. The landing page ships in the main chunk so first
+ * paint never waits on a second request; the others load when navigated to.
  * `lists` are the backend's lists the page reads (lib/queries.ts), which its
  * HTML is rendered with and carries; a list left out would only be fetched
  * in the browser, and the page would show it loading on both sides.
  */
 export const PAGES: readonly {
   path: string;
-  Page: ReturnType<typeof chunk>;
+  Page: ComponentType & { preload?: () => Promise<void>; module?: string };
   lists?: readonly ListName[];
 }[] = [
-  { path: "/", Page: chunk("./Index.tsx"), lists: ["projects"] },
+  { path: "/", Page: Index, lists: ["projects"] },
   {
     path: "/experience",
     Page: chunk("./Experience.tsx"),
@@ -101,7 +105,7 @@ export const preparePage = async (
     ? articlesFor(workshopArticles, language, { drafts: showDrafts }).find((p) => p.slug === slug)
     : undefined;
   await Promise.all([
-    Page.preload(),
+    Page.preload?.(),
     loadCopy(language),
     piece && prefetchArticleText(queryClient, piece),
   ]);

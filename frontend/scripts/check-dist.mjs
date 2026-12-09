@@ -125,13 +125,13 @@ for (const file of files) {
 // The JavaScript a first visit to a page has to fetch before the page works
 // (its scripts and modulepreloads: the main chunk and its route's chunks), in
 // bytes gzipped, as production sends it and as a phone waits for it. One
-// figure for every page, set from the heaviest once the chat, the home page
-// and each language's copy left the main chunk (a workshop piece, 191 kB)
-// with room for a longer piece's text, so the build fails
+// figure for every page, set from the heaviest once the chat and each
+// language's copy left the main chunk (a workshop piece, 233 kB) with room
+// for a longer piece's text, so the build fails
 // when a change makes any page heavier. Raising it is a decision about every
 // visitor's first load, not a fix for a failing build: lower it as the
 // chunks shrink, and raise it only on purpose.
-const SCRIPT_BUDGET = 200_000;
+const SCRIPT_BUDGET = 240_000;
 const gzipped = new Map();
 for (const file of files) {
   const scripts = [];
