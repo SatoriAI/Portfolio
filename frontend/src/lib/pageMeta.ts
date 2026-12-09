@@ -1,3 +1,4 @@
+import { pages } from "../config/navigation";
 import { translations } from "../utils/translations";
 
 import { DEFAULT_LANGUAGE, type Language, LANGUAGES, localizedPath } from "./locale";
@@ -18,6 +19,17 @@ export type PageHead = {
   /** The link preview, absolute: a piece's or a thread's own card, else the site's. */
   image: string;
   imageAlt: string;
+  /** A piece of writing, a workshop piece or a research thread; null for any other page. */
+  article: {
+    type: "BlogPosting" | "Article";
+    headline: string;
+    /** The language it is written in: a piece's own, whichever language its page is in. */
+    language: Language;
+    /** YYYY-MM-DD; null where the source gives no date. */
+    published: string | null;
+  } | null;
+  /** Home, the page's section, the page, named in its language; empty for home and not-found. */
+  breadcrumbs: { name: string; href: string }[];
 };
 
 type MetaKey = keyof (typeof translations)["en"]["meta"];
@@ -52,6 +64,20 @@ const everyLanguage = (path: string): PageHead["alternates"] => [
 ];
 
 /**
+ * The trail to a page below home: home, the standalone page it is in (as
+ * the navigation names it), and the page itself where it is not that one.
+ */
+const trail = (language: Language, section: string, page?: { name: string; href: string }) => {
+  const nav = translations[language].nav;
+  const { labelKey } = pages.find((item) => item.to === section)!;
+  return [
+    { name: nav.home, href: urlIn(language, "/") },
+    { name: nav[labelKey], href: urlIn(language, section) },
+    ...(page ? [page] : []),
+  ];
+};
+
+/**
  * The head of the page at `path` (the router's path, without the language
  * prefix, in any case) in `language`. A workshop piece takes its title and
  * summary from `pieces`, as the page shows it; a piece written in one
@@ -80,6 +106,8 @@ export const pageMeta = (
       canonical: urlIn(language, page),
       alternates: everyLanguage(page),
       ...siteImage(language),
+      article: null,
+      breadcrumbs: page === "/" ? [] : trail(language, page),
     };
   }
 
@@ -87,13 +115,16 @@ export const pageMeta = (
   const thread = findThread(/^\/research\/([^/]+)$/.exec(page)?.[1]);
   if (thread) {
     const { title, lead } = threadCopy(translations[language], thread.slug);
+    const canonical = urlIn(language, page);
     return {
       language,
       title: `${title} · Dawid Hanrahan`,
       description: lead,
-      canonical: urlIn(language, page),
+      canonical,
       alternates: everyLanguage(page),
       ...cardImage(threadCard(thread.slug, language)),
+      article: { type: "Article", headline: title, language, published: null },
+      breadcrumbs: trail(language, "/research", { name: title, href: canonical }),
     };
   }
 
@@ -103,16 +134,32 @@ export const pageMeta = (
     const inBoth = LANGUAGES.every((other) =>
       pieces.some((piece) => piece.slug === slug && piece.language === other),
     );
+    const canonical = urlIn(shown.language, page);
     return {
       language,
       title: `${shown.title} · Dawid Hanrahan`,
       description: shown.summary,
-      canonical: urlIn(shown.language, page),
+      canonical,
       alternates: inBoth ? everyLanguage(page) : [],
       // A draft has no card until it is published and the cards are drawn again.
       ...(shown.draft ? siteImage(language) : cardImage(pieceCard(shown))),
+      article: {
+        type: "BlogPosting",
+        headline: shown.title,
+        language: shown.language,
+        published: shown.date,
+      },
+      breadcrumbs: trail(language, "/workshop", { name: shown.title, href: canonical }),
     };
   }
 
-  return { language, ...meta.notFound, canonical: null, alternates: [], ...siteImage(language) };
+  return {
+    language,
+    ...meta.notFound,
+    canonical: null,
+    alternates: [],
+    ...siteImage(language),
+    article: null,
+    breadcrumbs: [],
+  };
 };
