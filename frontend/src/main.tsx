@@ -7,6 +7,7 @@ import { createQueryClient } from "@/lib/queries";
 import { readSnapshot } from "@/lib/snapshot";
 import { startAfter } from "@/lib/startAfter";
 import { preparePage } from "@/pages/routes";
+import { loadCopy } from "@/utils/translations";
 
 import App, { AppRoutes } from "./App.tsx";
 
@@ -27,10 +28,11 @@ const app = (
 
 // Every page's HTML holds the page the build rendered (scripts/prerender.mjs),
 // which the app takes over once it has what that render had: the page's
-// chunk, a workshop piece's text, and the API's lists as the build had them,
-// which the page carries in its HTML. Rendered with anything else, it would
-// differ, and React would throw the page away and draw it again. 404.html's
-// root is empty, as no page was rendered for an address that does not exist.
+// chunk, its language's copy, a workshop piece's text, and the API's lists
+// as the build had them, which the page carries in its HTML. Rendered with
+// anything else, it would differ, and React would throw the page away and
+// draw it again. 404.html's root is empty, as no page was rendered for an
+// address that does not exist; it is drawn once its language's copy is in.
 // Preparing can fail (a deploy between the HTML and its chunks); the page is
 // taken over all the same.
 if (root.hasChildNodes()) {
@@ -42,6 +44,8 @@ if (root.hasChildNodes()) {
     }),
   );
 } else {
-  renderAfresh();
-  createRoot(root).render(app);
+  void startAfter(loadCopy(language), () => {
+    renderAfresh();
+    createRoot(root).render(app);
+  });
 }

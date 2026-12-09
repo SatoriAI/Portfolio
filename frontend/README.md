@@ -32,11 +32,11 @@ Three routes — `/`, `/experience` and `/academic` — in `src/pages/`, on top 
 - `src/lib/*Service.ts` — one module per domain, mapping the API's `translations` payloads onto UI types
 - `src/lib/locale.ts` — the language, read from the address: English at the plain paths, Polish under `/pl`
 - `src/config/navigation.ts` — the header's links, shared by the desktop nav and the mobile sheet
-- `src/utils/translations.ts` — all site copy in both languages, including per-page titles (`src/lib/pageMeta.ts`)
+- `src/utils/copy/en.ts` and `pl.ts` — all site copy, one file per language, including per-page titles (`src/lib/pageMeta.ts`); each is a chunk of its own, and `src/utils/translations.ts` answers the one the page's language loaded (`preparePage` in `src/pages/routes.ts` loads it before either entry renders, and the build has both)
 
 Pages are composed from `src/components/layout/` (header, footer, `Section`, `SectionHeading`, the 12-column `Grid`) and one folder of page-specific pieces per route: `src/components/home/` (the skills-as-years ledger and the project index), `src/components/experience/` (the to-scale career timeline and the role entries) and `src/components/academic/` (the heat-kernel and cyclic-shift figures, the Jacobi-locality illustration, the research thread, the publication stack with its domain glyphs, and the quote wall). The shadcn primitives stay in `src/components/ui/`. Each route, home included, is a chunk of its own (`src/pages/routes.ts`), which its page's HTML links beside the main chunk; the chat's Markdown renderer loads lazily.
 
-Pure layout logic lives in `src/lib/` where the node test suite can reach it: `timeline.ts` lays overlapping roles out into lanes, `skillYears.ts` reads a year count out of the backend's level text and declines the Polish unit, and `typography.ts` binds Polish one-letter words to the word after them with a non-breaking space — the Polish half of `translations.ts` passes through it once at module load.
+Pure layout logic lives in `src/lib/` where the node test suite can reach it: `timeline.ts` lays overlapping roles out into lanes, `skillYears.ts` reads a year count out of the backend's level text and declines the Polish unit, and `typography.ts` binds Polish one-letter words to the word after them with a non-breaking space — the Polish copy passes through it once at module load.
 
 There is no i18n library. Localised content comes from the backend's `django-parler` translations, and the page's language is forwarded as an `Accept-Language` header by `src/lib/apiClient.ts`.
 

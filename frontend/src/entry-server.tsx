@@ -31,6 +31,9 @@ import {
 import { loadSnapshot, type Snapshot, SNAPSHOT_FILE, snapshotElement } from "@/lib/snapshot";
 import { feedPath, feedXml } from "@/lib/workshopFeed";
 import { preparePage } from "@/pages/routes";
+import en from "@/utils/copy/en";
+import pl from "@/utils/copy/pl";
+import { provideCopy } from "@/utils/translations";
 
 import App, { AppRoutes } from "./App";
 
@@ -40,6 +43,12 @@ import App, { AppRoutes } from "./App";
  * no script; main.tsx then hydrates it. Built by `vite build --ssr` into
  * dist-ssr, never shipped.
  */
+
+// Both languages' copy, which the browser loads one at a time: the build
+// writes every page in both, and their heads, feeds and the not-found page
+// read it below, outside any page's render, so it is in place at once.
+provideCopy("en", en);
+provideCopy("pl", pl);
 
 /**
  * The markup of the page at `address` (`/pl/research`), once everything on
