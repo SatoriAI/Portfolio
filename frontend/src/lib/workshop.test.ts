@@ -47,12 +47,30 @@ describe("parseArticle", () => {
     expect(parseArticle("grokking.pl.md", file(header)).tags).toEqual([]);
   });
 
+  it("reads a description for search results apart from the summary, typeset", () => {
+    const described = parseArticle(
+      "grokking.pl.md",
+      file(`${header}\ndescription: Model najpierw zapamiętuje, a potem uogólnia.`),
+    );
+    expect(described.summary).toBe("Trzy przebiegi.");
+    expect(described.description).toBe("Model najpierw zapamiętuje, a\u00a0potem uogólnia.");
+    expect(parseArticle("grokking.pl.md", file(header)).description).toBeUndefined();
+  });
+
   it("marks a draft by its file name", () => {
     expect(parseArticle("grokking.en.draft.md", file(header))).toMatchObject({
       slug: "grokking",
       language: "en",
       draft: true,
     });
+  });
+
+  it("reads when a piece was updated, and refuses an update dated before it was published", () => {
+    const dated = (lines: string) => file(`title: X\ndate: 2026-10-20\nformat: proof\n${lines}`);
+    expect(parseArticle("x.en.md", dated("updated: 2026-11-11")).updated).toBe("2026-11-11");
+    expect(parseArticle("x.en.md", dated("")).updated).toBeUndefined();
+    expect(() => parseArticle("x.en.md", dated("updated: 2026-10-19"))).toThrow();
+    expect(() => parseArticle("x.en.md", dated("updated: soon"))).toThrow();
   });
 
   it("refuses a file without a language in its name, or without a date", () => {

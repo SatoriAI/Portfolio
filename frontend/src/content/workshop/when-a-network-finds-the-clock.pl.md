@@ -3,6 +3,7 @@ title: Kiedy sieć odkrywa zegar
 date: 2026-10-01
 format: figure
 summary: Grokking, symetrie i poszukiwanie reguł ukrytych w modelu.
+description: Mały transformer uczy się dodawania modulo 113 i uogólnia długo po opanowaniu zbioru treningowego. Szukamy w jego aktywacjach reguły działającej jak zegar.
 related: /research
 figure: grokking
 tags: AI, Nauka

@@ -11,6 +11,7 @@ const fakeDocument = (tags: Record<string, string>[]) => {
   const children: FakeElement[] = [];
   class FakeElement {
     attributes = new Map<string, string>();
+    textContent: string | null = null;
     constructor(readonly tagName: string) {}
     getAttribute = (name: string) => this.attributes.get(name) ?? null;
     setAttribute = (name: string, value: string) => void this.attributes.set(name, value);
@@ -43,6 +44,8 @@ const fakeDocument = (tags: Record<string, string>[]) => {
     ogUrl: () => read('meta[property="og:url"]', "content"),
     description: () => read('meta[name="description"]', "content"),
     hreflang: (lang: string) => read(`link[rel="alternate"][hreflang="${lang}"]`, "href"),
+    property: (property: string) => read(`meta[property="${property}"]`, "content"),
+    jsonLd: () => head.querySelector('script[type="application/ld+json"]')?.textContent ?? null,
   };
 };
 
@@ -51,6 +54,7 @@ const home: Record<string, string>[] = [
   { tag: "meta", name: "description", content: "Home" },
   { tag: "link", rel: "canonical", href: `${SITE}/` },
   { tag: "meta", property: "og:url", content: `${SITE}/` },
+  { tag: "meta", property: "og:type", content: "website" },
 ];
 const research: PageHead = {
   language: "pl",
@@ -62,16 +66,64 @@ const research: PageHead = {
     { hreflang: "pl", href: `${SITE}/pl/research` },
     { hreflang: "x-default", href: `${SITE}/research` },
   ],
+  image: `${SITE}/og/research/heat-kernels.pl.png`,
+  imageAlt: "Dawid Hanrahan · Badania: Jądra ciepła",
+  article: null,
+  breadcrumbs: [
+    { name: "Strona główna", href: `${SITE}/pl` },
+    { name: "Badania", href: `${SITE}/pl/research` },
+  ],
 };
-const notFound: PageHead = { ...research, canonical: null, alternates: [] };
+const notFound: PageHead = {
+  ...research,
+  canonical: null,
+  alternates: [],
+  breadcrumbs: [],
+};
+const piece: PageHead = {
+  language: "en",
+  title: "Heat · Dawid Hanrahan",
+  description: "Heat, briefly",
+  canonical: `${SITE}/workshop/heat`,
+  alternates: [],
+  image: `${SITE}/og/workshop/heat.en.png`,
+  imageAlt: "Dawid Hanrahan · In the workshop: Heat",
+  article: { type: "BlogPosting", headline: "Heat", language: "en", published: "2026-10-01" },
+  breadcrumbs: [],
+};
+const value = (head: PageHead, key: string) =>
+  pageHeadTags(head).find((tag) => Object.values(tag.key).includes(key))?.value;
 
 describe("pageHeadTags", () => {
+  it("names the workshop's feed in the page's language, and none without an address", () => {
+    const feed = (head: PageHead) => value(head, "application/atom+xml");
+    expect(feed(research)).toBe(`${SITE}/pl/workshop/feed.xml`);
+    expect(feed(piece)).toBe(`${SITE}/workshop/feed.xml`);
+    expect(feed(notFound)).toBeNull();
+  });
+
   it("names the page's locale, the other one, and an alternate per language", () => {
-    const value = (key: string) =>
-      pageHeadTags(research).find((tag) => Object.values(tag.key).includes(key))?.value;
-    expect(value("og:locale")).toBe("pl_PL");
-    expect(value("og:locale:alternate")).toBe("en_GB");
-    expect(value("x-default")).toBe(`${SITE}/research`);
+    expect(value(research, "og:locale")).toBe("pl_PL");
+    expect(value(research, "og:locale:alternate")).toBe("en_GB");
+    expect(value(research, "x-default")).toBe(`${SITE}/research`);
+  });
+
+  it("types a piece as an article, with its date and its author", () => {
+    expect(value(piece, "og:type")).toBe("article");
+    expect(value(piece, "article:published_time")).toBe("2026-10-01");
+    expect(value(piece, "article:author")).toBe(`${SITE}/`);
+  });
+
+  it("types any other page as a website, without article tags", () => {
+    expect(value(research, "og:type")).toBe("website");
+    expect(value(research, "article:published_time")).toBeNull();
+    expect(value(research, "article:author")).toBeNull();
+  });
+
+  it("carries the page's structured data as a JSON-LD block", () => {
+    const [block] = pageHeadTags(piece).filter((tag) => tag.tag === "script");
+    expect(block.key).toEqual({ type: "application/ld+json" });
+    expect(JSON.parse(block.value!)["@graph"][2]).toMatchObject({ "@type": "BlogPosting" });
   });
 
   it("lists every key without an address too, as null, so moving on takes them away", () => {
@@ -80,12 +132,15 @@ describe("pageHeadTags", () => {
     const gone = tags.filter((tag) => tag.value === null).map((tag) => Object.values(tag.key));
     expect(gone).toEqual([
       ["og:url"],
+      ["article:published_time"],
+      ["article:author"],
       ["canonical"],
       ["og:locale"],
       ["og:locale:alternate"],
       ["alternate", "en"],
       ["alternate", "pl"],
       ["alternate", "x-default"],
+      ["alternate", "application/atom+xml"],
     ]);
   });
 });
@@ -112,6 +167,27 @@ describe("applyHeadTags", () => {
     expect(head.ogUrl()).toBe(`${SITE}/pl/research`);
     restore();
     expect(head.canonical()).toBeNull();
+  });
+
+  it("takes a piece's article tags away on the way to a page that is not one", () => {
+    const head = fakeDocument(home);
+    applyHeadTags(head.document, pageHeadTags(piece));
+    applyHeadTags(head.document, pageHeadTags(research));
+    expect(head.property("og:type")).toBe("website");
+    expect(head.property("article:published_time")).toBeNull();
+    expect(head.property("article:author")).toBeNull();
+  });
+
+  it("sets the JSON-LD block's text, and puts back what it was", () => {
+    const head = fakeDocument(home);
+    const leaveResearch = applyHeadTags(head.document, pageHeadTags(research));
+    const researchJson = head.jsonLd();
+    const leavePiece = applyHeadTags(head.document, pageHeadTags(piece));
+    expect(head.jsonLd()).toContain('"BlogPosting"');
+    leavePiece();
+    expect(head.jsonLd()).toBe(researchJson);
+    leaveResearch();
+    expect(head.jsonLd()).toBeNull();
   });
 
   it("takes the address tags out for a page without one, and back after", () => {
@@ -144,11 +220,42 @@ describe("pageHtml", () => {
     expect(html).toContain('<meta property="og:locale" content="pl_PL" />');
   });
 
-  it("keeps everything else: the icons, the image, the JSON-LD and the app's script", () => {
-    expect(html).toContain('property="og:image"');
+  it("writes the page's image with its type, size and alt after it, once each", () => {
+    const image = /<meta property="og:image" [^>]*>(\s*<meta property="og:image:[^>]*>)*/.exec(
+      html,
+    );
+    expect(image?.[0]).toBe(
+      [
+        `<meta property="og:image" content="${SITE}/og/research/heat-kernels.pl.png" />`,
+        '<meta property="og:image:type" content="image/png" />',
+        '<meta property="og:image:width" content="1200" />',
+        '<meta property="og:image:height" content="630" />',
+        '<meta property="og:image:alt" content="Dawid Hanrahan · Badania: Jądra ciepła" />',
+      ].join("\n    "),
+    );
+    expect(count(/property="og:image/g)).toBe(5);
+  });
+
+  it("keeps everything else: the icons and the app's script", () => {
     expect(html).toContain('rel="apple-touch-icon"');
-    expect(html).toContain('<script type="application/ld+json">');
     expect(html).toContain('<script type="module" src="/src/main.tsx"></script>');
+  });
+
+  it("writes the page's og:type and JSON-LD once each, the JSON-LD as a data block", () => {
+    expect(count(/property="og:type"/g)).toBe(1);
+    expect(html).toContain('<meta property="og:type" content="website" />');
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)];
+    expect(blocks).toHaveLength(1);
+    expect(JSON.parse(blocks[0][1])["@graph"]).toContainEqual(
+      expect.objectContaining({ "@type": "BreadcrumbList" }),
+    );
+  });
+
+  it("writes the JSON-LD without a `<` that could close its block", () => {
+    const page = pageHtml(template, { ...piece, description: "</script><script>alert(1)" });
+    const [, json] = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(page)!;
+    expect(json).not.toContain("<");
+    expect(JSON.stringify(JSON.parse(json))).toContain("</script><script>alert(1)");
   });
 
   it("escapes what it writes", () => {

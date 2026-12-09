@@ -10,8 +10,12 @@ import { typeset } from "./typography.ts";
  *
  *   title    the piece's title
  *   date     YYYY-MM-DD, when it was published
+ *   updated  YYYY-MM-DD, when its content last changed in a way a reader
+ *            would want to know about; never for a typo (optional)
  *   format   figure | production | proof — what kind of piece it is
  *   summary  one sentence, shown in the lists
+ *   description  the piece in a search result, 120 to 155 characters, never
+ *            shown on the site; the summary stands in without it (optional)
  *   related  a page it belongs with, e.g. /research (optional)
  *   figure   the piece's evidence in small, by name, e.g. grokking: shown
  *            on the home page and the index (optional). In the piece's own
@@ -37,8 +41,12 @@ export type WorkshopArticle = {
   language: WorkshopLanguage;
   title: string;
   date: string;
+  /** When its content last changed, if it has since it was published. */
+  updated?: string;
   format: WorkshopFormat;
   summary: string;
+  /** What a search result says of the piece, where the summary is too short for it. */
+  description?: string;
   related?: string;
   /** The name of the piece's small figure, if it has one. */
   figure?: string;
@@ -82,6 +90,10 @@ export const parseHeader = (raw: string): { header: Record<string, string>; body
   return { header, body: raw.slice(match[0].length) };
 };
 
+/** When a piece last changed: its `updated` date, else the day it was published. */
+export const lastChanged = (piece: Pick<ArticleHeader, "date" | "updated">) =>
+  piece.updated ?? piece.date;
+
 export const readingMinutes = (body: string) =>
   Math.max(1, Math.ceil(body.split(/\s+/).filter(Boolean).length / WORDS_PER_MINUTE));
 
@@ -95,6 +107,7 @@ export const parseArticle = (path: string, raw: string): WorkshopArticle => {
   if (!name) throw new Error(`Workshop file name must be <slug>.<pl|en>[.draft].md: ${path}`);
   const { header, body } = parseHeader(raw);
   const format = header.format as WorkshopFormat;
+  const updated = header.updated || undefined;
   if (
     !header.title ||
     !/^\d{4}-\d{2}-\d{2}$/.test(header.date ?? "") ||
@@ -102,13 +115,20 @@ export const parseArticle = (path: string, raw: string): WorkshopArticle => {
   ) {
     throw new Error(`Workshop file needs a title, a YYYY-MM-DD date and a format: ${path}`);
   }
+  if (updated !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(updated) && updated >= header.date)) {
+    throw new Error(
+      `Workshop file's updated must be a YYYY-MM-DD date, no earlier than its date: ${path}`,
+    );
+  }
   return {
     slug: name[1],
     language: name[2] as WorkshopLanguage,
     title: typeset(header.title, name[2]),
     date: header.date,
+    updated,
     format,
     summary: typeset(header.summary ?? "", name[2]),
+    description: header.description ? typeset(header.description, name[2]) : undefined,
     related: header.related || undefined,
     figure: header.figure || undefined,
     showcase: header.showcase === "yes",

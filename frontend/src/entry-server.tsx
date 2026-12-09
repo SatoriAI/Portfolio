@@ -6,11 +6,18 @@ import { env } from "@/config/env";
 import { pages as navigationPages, redirects } from "@/config/navigation";
 import { workshopArticles } from "@/content/workshop";
 import { pageHtml } from "@/lib/headTags";
-import { languageBasename, languageOf, stripLanguage } from "@/lib/locale";
+import {
+  DEFAULT_LANGUAGE,
+  languageBasename,
+  languageOf,
+  LANGUAGES,
+  stripLanguage,
+} from "@/lib/locale";
 import { pageMeta } from "@/lib/pageMeta";
 import { createQueryClient } from "@/lib/queries";
 import { researchThreadPaths } from "@/lib/researchThreads";
 import {
+  lastModified,
   localizedRedirects,
   notFoundHtml,
   pageAddresses,
@@ -22,6 +29,7 @@ import {
   sitePaths,
 } from "@/lib/siteMap";
 import { loadSnapshot, type Snapshot, SNAPSHOT_FILE, snapshotElement } from "@/lib/snapshot";
+import { feedPath, feedXml } from "@/lib/workshopFeed";
 import { preparePage } from "@/pages/routes";
 
 import App, { AppRoutes } from "./App";
@@ -82,14 +90,15 @@ export const render = async (address: string, snapshot?: Snapshot) => {
 /**
  * The snapshot this build renders with (lib/snapshot.ts): from the API the
  * bundle calls, else from the deploy at `previousSiteUrl` (the live site
- * unless given), else none.
+ * unless given), else none, or a failed build where one is `required`.
  */
-export const buildSnapshot = (previousSiteUrl = SITE_URL) =>
-  loadSnapshot({ apiBaseUrl: env.apiBaseUrl, previousSiteUrl });
+export const buildSnapshot = (previousSiteUrl = SITE_URL, required = false) =>
+  loadSnapshot({ apiBaseUrl: env.apiBaseUrl, previousSiteUrl, required });
 
 /**
  * Every page in both languages, from the same sources the app routes on
- * (lib/siteMap.ts), each with its head (lib/pageMeta.ts).
+ * (lib/siteMap.ts), each with its head (lib/pageMeta.ts) and when it last
+ * changed, where that is known.
  */
 export const sitePages = pageAddresses(
   sitePaths(
@@ -100,8 +109,26 @@ export const sitePages = pageAddresses(
   address,
   file: pageFile(address),
   head: pageMeta(path, language, workshopArticles),
+  lastmod: lastModified(path, workshopArticles),
 }));
+
+/** The workshop's feed in each language (lib/workshopFeed.ts), by the file it is written to. */
+export const workshopFeeds = LANGUAGES.map((language) => ({
+  file: feedPath(language).slice(1),
+  xml: feedXml(language, workshopArticles),
+}));
+
+/**
+ * 404.html from index.html: the not-found page's title and description in
+ * place of home's, so a crawler that runs no script does not read a missing
+ * address as home, and without the tags that name an address
+ * (lib/siteMap.ts). In English, the default language, though it answers
+ * for both: which language the address was in, only the app can tell.
+ */
+export const notFoundHead = pageMeta("/404", DEFAULT_LANGUAGE, []);
+
+export const notFoundPage = (template: string) => pageHtml(notFoundHtml(template), notFoundHead);
 
 export const movedAddresses = localizedRedirects(redirects);
 
-export { notFoundHtml, pageHtml, serveConfig, sitemapXml, SNAPSHOT_FILE, snapshotElement };
+export { pageHtml, serveConfig, sitemapXml, SNAPSHOT_FILE, snapshotElement };

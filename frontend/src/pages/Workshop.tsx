@@ -35,6 +35,7 @@ const Workshop = () => {
         <HeaderShapes variant="workshop" />
         <SectionHeading
           level={1}
+          heading="eyebrow"
           eyebrow={t.nav.workshop}
           title={w.headline}
           leadLine={w.lead}

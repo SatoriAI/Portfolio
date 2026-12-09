@@ -1,0 +1,130 @@
+<!doctype html>
+<!--
+  The share card of a workshop piece or a research thread, 1200 x 630: og.svg's
+  ground, mark and rhythm, with the page's own title set large under its
+  section. og/render-cards.mjs writes each page's label and title in and draws
+  it to public/og/; opened on its own, it shows the longest title the site has.
+  Centred like og.svg, so the mark, the label and the name survive a square crop.
+-->
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      @font-face {
+        font-family: "Manrope";
+        src: url("../public/fonts/Manrope.woff2");
+        font-weight: 200 800;
+      }
+      @font-face {
+        font-family: "IBM Plex Mono";
+        src: url("../public/fonts/IBMPlexMono-Medium.woff2");
+        font-weight: 500;
+      }
+      * {
+        margin: 0;
+      }
+      body {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #f8f9fc;
+      }
+      .field {
+        position: absolute;
+        inset: 0;
+      }
+      .card {
+        position: relative;
+        display: flex;
+        height: 100%;
+        box-sizing: border-box;
+        flex-direction: column;
+        align-items: center;
+        padding: 56px 100px 48px;
+        text-align: center;
+      }
+      .text {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 28px;
+      }
+      .label {
+        font: 500 24px "IBM Plex Mono";
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #65509a;
+      }
+      /* The renderer steps the size down until the title fits in three lines. */
+      .title {
+        font: 600 68px/1.12 "Manrope";
+        letter-spacing: -0.035em;
+        color: #17233d;
+        text-wrap: balance;
+      }
+      .name {
+        margin-top: 20px;
+        font: 600 30px "Manrope";
+        letter-spacing: -0.02em;
+        color: #17233d;
+      }
+      .site {
+        margin-top: 6px;
+        font: 500 20px "IBM Plex Mono";
+        letter-spacing: 0.02em;
+        color: #566078;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="field" viewBox="0 0 1200 630" aria-hidden="true">
+      <defs>
+        <radialGradient id="lavender">
+          <stop stop-color="#C6B4E7" />
+          <stop offset="1" stop-color="#E8E1FA" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="blush">
+          <stop stop-color="#EDC2D7" />
+          <stop offset="1" stop-color="#F6E2EB" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="-60" cy="720" rx="440" ry="260" fill="url(#lavender)" />
+      <ellipse cx="1180" cy="-20" rx="560" ry="320" fill="url(#blush)" />
+    </svg>
+
+    <div class="card">
+      <!-- The Binary Axis symbol, navy, as og.svg draws it, smaller. -->
+      <svg width="62" height="58" viewBox="13.5 13.5 73 68" aria-hidden="true">
+        <g
+          fill="none"
+          stroke="#17233D"
+          stroke-width="8.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M49 18V77H31A17.5 17.5 0 0 1 31 42H49" />
+          <path d="M49 57C55 43 75 42 82 55V77" />
+        </g>
+      </svg>
+
+      <div class="text">
+        <p class="label" id="label">Badania</p>
+        <h1 class="title" id="title">Co się zmienia, gdy model zaczyna uogólniać</h1>
+      </div>
+
+      <!-- og.svg's rhythm: a run of lines, one module a dot that breaks it. -->
+      <svg width="78" height="40" viewBox="561 446 78 40" aria-hidden="true">
+        <path
+          d="M564 446V486M576 446V486M588 446V486M600 446V486M624 446V486M636 446V486"
+          stroke="#65509A"
+          stroke-width="3"
+        />
+        <circle cx="612" cy="481" r="5" fill="#17233D" />
+      </svg>
+      <p class="name">Dawid Hanrahan</p>
+      <p class="site">www.dawidhanrahan.com</p>
+    </div>
+  </body>
+</html>

@@ -1,5 +1,8 @@
 import type { Language } from "./locale";
 import type { PageHead } from "./pageMeta";
+import { SITE_URL } from "./siteMap";
+import { AUTHOR_URL, structuredData } from "./structuredData";
+import { feedPath } from "./workshopFeed";
 
 /**
  * One tag in the document head, found by its key attributes
@@ -7,9 +10,10 @@ import type { PageHead } from "./pageMeta";
  * or null for a tag the page must not have.
  */
 export type HeadTag = {
-  tag: "meta" | "link";
+  tag: "meta" | "link" | "script";
   key: Record<string, string>;
-  attribute: string;
+  /** The attribute the value is in; null for the JSON-LD block, whose text it is. */
+  attribute: string | null;
   value: string | null;
 };
 
@@ -21,7 +25,8 @@ const HREFLANGS = ["en", "pl", "x-default"] as const;
  * as null, so moving between pages within the app takes a previous page's
  * alternates away rather than leaving them behind.
  */
-export const pageHeadTags = ({ language, description, title, canonical, alternates }: PageHead) => {
+export const pageHeadTags = (head: PageHead) => {
+  const { language, description, title, canonical, alternates, image, imageAlt, article } = head;
   const href = (hreflang: string) =>
     alternates.find((alternate) => alternate.hreflang === hreflang)?.href ?? null;
   const other = alternates.find(
@@ -38,6 +43,16 @@ export const pageHeadTags = ({ language, description, title, canonical, alternat
     meta({ property: "og:title" }, title),
     meta({ property: "og:description" }, description),
     meta({ property: "og:url" }, canonical),
+    meta({ property: "og:image" }, image),
+    // Every card is a PNG of og.png's size; listed here, though the same on
+    // every page, so they follow the og:image they describe in the HTML too.
+    meta({ property: "og:image:type" }, "image/png"),
+    meta({ property: "og:image:width" }, "1200"),
+    meta({ property: "og:image:height" }, "630"),
+    meta({ property: "og:image:alt" }, imageAlt),
+    meta({ property: "og:type" }, article ? "article" : "website"),
+    meta({ property: "article:published_time" }, article?.published ?? null),
+    meta({ property: "article:author" }, article && AUTHOR_URL),
     { tag: "link", key: { rel: "canonical" }, attribute: "href", value: canonical },
     meta({ property: "og:locale" }, canonical && OG_LOCALE[language]),
     meta({ property: "og:locale:alternate" }, other ? OG_LOCALE[other.hreflang as Language] : null),
@@ -49,6 +64,20 @@ export const pageHeadTags = ({ language, description, title, canonical, alternat
         value: href(hreflang),
       }),
     ),
+    // Keyed by its type, which is written before the href, so no hreflang
+    // check ever counts it; a page without an address names no feed either.
+    {
+      tag: "link",
+      key: { rel: "alternate", type: "application/atom+xml" },
+      attribute: "href",
+      value: canonical && `${SITE_URL}${feedPath(language)}`,
+    },
+    {
+      tag: "script",
+      key: { type: "application/ld+json" },
+      attribute: null,
+      value: structuredData(head),
+    },
   ] satisfies HeadTag[];
 };
 
@@ -65,8 +94,9 @@ const TAG = /\n[ \t]*<(meta|link)\b[^>]*>/g;
 /**
  * index.html as the page `head` describes, for a reader or a crawler that
  * runs no script: its language, its title, and its head tags in place of
- * the template's own, written where the template's last one stood.
- * Everything else, the bundle's scripts and the JSON-LD among it, is kept.
+ * the template's own, written where the template's last one stood, its
+ * JSON-LD among them. Everything else, the icons and the bundle's scripts
+ * among it, is kept.
  */
 export const pageHtml = (template: string, head: PageHead) => {
   const tags = pageHeadTags(head);
@@ -82,9 +112,11 @@ export const pageHtml = (template: string, head: PageHead) => {
   const rendered = tags
     .filter((headTag) => headTag.value !== null)
     .map(({ tag, key, attribute, value }) => {
-      const attributes = Object.entries({ ...key, [attribute]: value! })
+      const attributes = Object.entries(attribute ? { ...key, [attribute]: value! } : key)
         .map(([name, text]) => `${name}="${escapeHtml(text)}"`)
         .join(" ");
+      // A block's text goes in as it is: structuredData escaped every `<` in it.
+      if (!attribute) return `\n    <${tag} ${attributes}>${value}</${tag}>`;
       return `\n    <${tag} ${attributes} />`;
     })
     .join("");

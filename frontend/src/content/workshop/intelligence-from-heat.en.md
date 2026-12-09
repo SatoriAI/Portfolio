@@ -3,6 +3,7 @@ title: Can intelligence be built from heat?
 date: 2026-10-03
 format: proof
 summary: From heat kernels to the mathematical foundations of models that solve the equations of physics.
+description: How diffusion and pointwise multiplication, with nothing trained, approximate the solution of Darcy's equation, and where finite precision gets in the way.
 related: /research
 tags: Mathematics, Science, AI
 figure: heat

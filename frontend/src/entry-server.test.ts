@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { render, sitePages } from "./entry-server";
+import { notFoundPage, render, sitePages } from "./entry-server";
 import { parseArticle } from "./lib/workshop";
 import { translations } from "./utils/translations";
 
@@ -37,6 +37,17 @@ describe("the page render at build time", () => {
     const { html } = await render(address);
     expect(html).toContain('<main id="content"');
     expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ["/experience", translations.en.nav.experience],
+    ["/research", translations.en.academic.eyebrow],
+    ["/education", translations.en.nav.education],
+    ["/pl/workshop", translations.pl.nav.workshop],
+  ])("heads %s with its topic, its slogan under it", async (address, topic) => {
+    const { html } = await render(address);
+    const headings = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map(([, text]) => textOf(text));
+    expect(headings).toEqual([words(topic)]);
   });
 
   it("writes a Polish piece in Polish, its text included", async () => {
@@ -184,5 +195,26 @@ describe("the page render at build time", () => {
       expect(polish).toContain(word);
       expect(english).not.toContain(word);
     }
+  });
+});
+
+describe("404.html", () => {
+  const template = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
+
+  it("carries the not-found page's title and description in English, not home's", () => {
+    const page = notFoundPage(template);
+    const { title, description } = translations.en.meta.notFound;
+    expect(page).toContain(`<title>${title}</title>`);
+    expect(page).toContain(`<meta name="description" content="${description}" />`);
+    // Home's title is still the site card's alt text, which describes the image, not the page.
+    expect(page).not.toContain(`<title>${translations.en.meta.home.title}</title>`);
+    expect(page).toContain(`<meta property="og:title" content="${title}" />`);
+    expect(page).toContain('<html lang="en">');
+  });
+
+  it("names no address", () => {
+    expect(notFoundPage(template)).not.toMatch(
+      /rel="canonical"|property="og:(url|locale)"|hreflang=|application\/atom\+xml/,
+    );
   });
 });

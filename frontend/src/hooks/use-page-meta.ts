@@ -9,12 +9,13 @@ import { pageMeta } from "@/lib/pageMeta";
 
 /**
  * Keeps the head on the page being shown: its title, description,
- * canonical address, alternates and Open Graph text, from the same
- * pageMeta the build writes into each page's HTML. A load already has them
- * right; this carries them along as the reader moves between pages, and
- * fills them in on 404.html, which names no address. A page without an
- * address of its own has its canonical, og:url and alternates taken out
- * while it is shown, rather than naming the address that was mistyped.
+ * canonical address, alternates, Open Graph text and type, and JSON-LD,
+ * from the same pageMeta the build writes into each page's HTML. A load
+ * already has them right; this carries them along as the reader moves
+ * between pages, and fills them in on 404.html, which names no address. A
+ * page without an address of its own has its canonical, og:url and
+ * alternates taken out while it is shown, rather than naming the address
+ * that was mistyped.
  */
 export function usePageMeta() {
   const { pathname } = useLocation();

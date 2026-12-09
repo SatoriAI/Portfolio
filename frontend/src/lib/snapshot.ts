@@ -71,18 +71,22 @@ type Log = Pick<Console, "log" | "warn">;
  * The snapshot the build renders with: every list fresh from the API at
  * `apiBaseUrl`; failing that, the one the site at `previousSiteUrl` was
  * deployed with; failing that too, none, and the pages ship with their
- * API-backed sections loading, as before this snapshot existed. Never
- * throws: a deploy should not wait on the API being up.
+ * API-backed sections loading, as before this snapshot existed. Throws only
+ * then, and only when `required`: a deploy should not wait on the API being
+ * up, but a production one should not hand crawlers a site of spinners
+ * either, while a build with no API to ask (CI, a laptop) still passes.
  */
 export const loadSnapshot = async ({
   apiBaseUrl,
   previousSiteUrl,
+  required = false,
   fetch: fetchJson = fetch,
   now = Date.now,
   log = console,
 }: {
   apiBaseUrl: string;
   previousSiteUrl: string;
+  required?: boolean;
   fetch?: Fetch;
   now?: () => number;
   log?: Log;
@@ -111,6 +115,11 @@ export const loadSnapshot = async ({
     );
     return snapshot;
   } catch (error) {
+    if (required)
+      throw new Error(
+        `snapshot: no snapshot at all, and this build requires one: the API at ${base} ` +
+          `failed, and ${previous} failed too (${String(error)})`,
+      );
     log.warn(
       `snapshot: WARNING: no snapshot at all: ${previous} failed too (${String(error)}). ` +
         "Every page ships with its API-backed sections loading.",

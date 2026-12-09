@@ -76,6 +76,7 @@ const Academic = () => {
         <HeaderShapes variant="research" />
         <SectionHeading
           level={1}
+          heading="eyebrow"
           eyebrow={t.academic.eyebrow}
           title={t.academic.title}
           leadLine={story.lead}

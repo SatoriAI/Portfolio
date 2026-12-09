@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pages } from "@/config/navigation";
+import { translations } from "@/utils/translations";
 
 import { pageMeta, pageMetaPaths } from "./pageMeta";
 import type { ArticleHeader } from "./workshop";
@@ -69,6 +70,20 @@ describe("pageMeta", () => {
     });
   });
 
+  it("describes a piece by its own description where it has one, not its summary", () => {
+    const described = [{ ...piece("heat", "en", "Heat"), description: "Heat, for a search" }];
+    expect(pageMeta("/workshop/heat", "en", described).description).toBe("Heat, for a search");
+  });
+
+  it("describes a research thread apart from the question its page leads with", () => {
+    for (const language of ["en", "pl"] as const) {
+      const t = translations[language];
+      const { description } = pageMeta("/research/neural-operators", language, pieces);
+      expect(description).toBe(t.academic.story.neuralOperators.metaDescription);
+      expect(description).not.toBe(t.academic.story.neuralOperators.leadLine);
+    }
+  });
+
   it("points a piece in one language only at that language, without alternates", () => {
     for (const language of ["en", "pl"] as const) {
       expect(pageMeta("/workshop/clock", language, pieces)).toMatchObject({
@@ -89,6 +104,84 @@ describe("pageMeta", () => {
     });
     const onlyDraft = [{ ...piece("new", "en", "New"), draft: true }];
     expect(pageMeta("/workshop/new", "en", onlyDraft).canonical).toBeNull();
+  });
+
+  it("previews a thread by its own card in the reader's language", () => {
+    expect(pageMeta("/research/heat-kernels", "pl", pieces)).toMatchObject({
+      image: `${SITE}/og/research/heat-kernels.pl.png`,
+      imageAlt: "Dawid Hanrahan · Badania: Jądra ciepła",
+    });
+  });
+
+  it("previews a piece by its card in the language it is written in", () => {
+    expect(pageMeta("/workshop/heat", "pl", pieces).image).toBe(`${SITE}/og/workshop/heat.pl.png`);
+    expect(pageMeta("/workshop/clock", "pl", pieces)).toMatchObject({
+      image: `${SITE}/og/workshop/clock.en.png`,
+      imageAlt: "Dawid Hanrahan · In the workshop: Clock",
+    });
+  });
+
+  it("previews every other page by the site's card", () => {
+    for (const path of [...pageMetaPaths, "/nope"]) {
+      expect(pageMeta(path, "en", pieces).image).toBe(`${SITE}/og.png`);
+    }
+  });
+
+  it("previews a draft by the site's card, as it has none of its own", () => {
+    const draft = [{ ...piece("new", "en", "New"), draft: true }];
+    expect(pageMeta("/workshop/new", "en", draft, { drafts: true }).image).toBe(`${SITE}/og.png`);
+  });
+
+  it("makes a piece a BlogPosting dated by its header, in the language it is written in", () => {
+    expect(pageMeta("/workshop/clock", "pl", pieces).article).toEqual({
+      type: "BlogPosting",
+      headline: "Clock",
+      language: "en",
+      published: "2026-10-01",
+    });
+  });
+
+  it("makes a research thread an Article, without a date its source does not give", () => {
+    const { article, title } = pageMeta("/research/heat-kernels", "pl", pieces);
+    expect(article).toMatchObject({ type: "Article", language: "pl", published: null });
+    expect(title).toBe(`${article!.headline} · Dawid Hanrahan`);
+  });
+
+  it("makes no standalone page an article", () => {
+    for (const path of pageMetaPaths) expect(pageMeta(path, "en", pieces).article).toBeNull();
+  });
+
+  it("leads to a piece from home through its section, named in the page's language", () => {
+    expect(pageMeta("/workshop/heat", "pl", pieces).breadcrumbs).toEqual([
+      { name: "Strona główna", href: `${SITE}/pl` },
+      { name: "Z\u00a0warsztatu", href: `${SITE}/pl/workshop` },
+      { name: "Ciepło", href: `${SITE}/pl/workshop/heat` },
+    ]);
+  });
+
+  it("ends a trail at the page's canonical address", () => {
+    for (const path of ["/experience", "/research/neural-operators", "/workshop/clock"]) {
+      const head = pageMeta(path, "pl", pieces);
+      expect(head.breadcrumbs.at(-1)?.href).toBe(head.canonical);
+    }
+  });
+
+  it("gives a research thread the Research page as its section", () => {
+    const [, section] = pageMeta("/research/generalisation", "en", pieces).breadcrumbs;
+    expect(section).toEqual({ name: "Research", href: `${SITE}/research` });
+  });
+
+  it("leads to a piece in one language only through that language's pages", () => {
+    expect(pageMeta("/workshop/clock", "pl", pieces).breadcrumbs).toEqual([
+      { name: "Home", href: `${SITE}/` },
+      { name: "In the workshop", href: `${SITE}/workshop` },
+      { name: "Clock", href: `${SITE}/workshop/clock` },
+    ]);
+  });
+
+  it("gives home and an unknown address no trail", () => {
+    expect(pageMeta("/", "en", pieces).breadcrumbs).toEqual([]);
+    expect(pageMeta("/nope", "en", pieces).breadcrumbs).toEqual([]);
   });
 
   it("gives an unknown address the not-found text and no address at all", () => {
