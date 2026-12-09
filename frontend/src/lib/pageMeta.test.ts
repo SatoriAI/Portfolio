@@ -91,6 +91,32 @@ describe("pageMeta", () => {
     expect(pageMeta("/workshop/new", "en", onlyDraft).canonical).toBeNull();
   });
 
+  it("previews a thread by its own card in the reader's language", () => {
+    expect(pageMeta("/research/heat-kernels", "pl", pieces)).toMatchObject({
+      image: `${SITE}/og/research/heat-kernels.pl.png`,
+      imageAlt: "Dawid Hanrahan · Badania: Jądra ciepła",
+    });
+  });
+
+  it("previews a piece by its card in the language it is written in", () => {
+    expect(pageMeta("/workshop/heat", "pl", pieces).image).toBe(`${SITE}/og/workshop/heat.pl.png`);
+    expect(pageMeta("/workshop/clock", "pl", pieces)).toMatchObject({
+      image: `${SITE}/og/workshop/clock.en.png`,
+      imageAlt: "Dawid Hanrahan · In the workshop: Clock",
+    });
+  });
+
+  it("previews every other page by the site's card", () => {
+    for (const path of [...pageMetaPaths, "/nope"]) {
+      expect(pageMeta(path, "en", pieces).image).toBe(`${SITE}/og.png`);
+    }
+  });
+
+  it("previews a draft by the site's card, as it has none of its own", () => {
+    const draft = [{ ...piece("new", "en", "New"), draft: true }];
+    expect(pageMeta("/workshop/new", "en", draft, { drafts: true }).image).toBe(`${SITE}/og.png`);
+  });
+
   it("gives an unknown address the not-found text and no address at all", () => {
     for (const path of ["/nope", "/workshop/nope", "/workshop/heat/more"]) {
       const head = pageMeta(path, "pl", pieces);

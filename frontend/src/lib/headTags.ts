@@ -21,7 +21,15 @@ const HREFLANGS = ["en", "pl", "x-default"] as const;
  * as null, so moving between pages within the app takes a previous page's
  * alternates away rather than leaving them behind.
  */
-export const pageHeadTags = ({ language, description, title, canonical, alternates }: PageHead) => {
+export const pageHeadTags = ({
+  language,
+  description,
+  title,
+  canonical,
+  alternates,
+  image,
+  imageAlt,
+}: PageHead) => {
   const href = (hreflang: string) =>
     alternates.find((alternate) => alternate.hreflang === hreflang)?.href ?? null;
   const other = alternates.find(
@@ -38,6 +46,13 @@ export const pageHeadTags = ({ language, description, title, canonical, alternat
     meta({ property: "og:title" }, title),
     meta({ property: "og:description" }, description),
     meta({ property: "og:url" }, canonical),
+    meta({ property: "og:image" }, image),
+    // Every card is a PNG of og.png's size; listed here, though the same on
+    // every page, so they follow the og:image they describe in the HTML too.
+    meta({ property: "og:image:type" }, "image/png"),
+    meta({ property: "og:image:width" }, "1200"),
+    meta({ property: "og:image:height" }, "630"),
+    meta({ property: "og:image:alt" }, imageAlt),
     { tag: "link", key: { rel: "canonical" }, attribute: "href", value: canonical },
     meta({ property: "og:locale" }, canonical && OG_LOCALE[language]),
     meta({ property: "og:locale:alternate" }, other ? OG_LOCALE[other.hreflang as Language] : null),
