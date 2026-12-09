@@ -29,11 +29,12 @@ const apiUp = Object.fromEntries(
 );
 const previousUp = { [`${PREVIOUS}/snapshot.json`]: () => json(previousSnapshot) };
 
-const load = (fetch: ReturnType<typeof fetchFrom>) => {
+const load = (fetch: ReturnType<typeof fetchFrom>, { required = false } = {}) => {
   const log = { log: vi.fn(), warn: vi.fn() };
   const result = loadSnapshot({
     apiBaseUrl: `${API}/`,
     previousSiteUrl: PREVIOUS,
+    required,
     fetch,
     now: () => NOW,
     log,
@@ -71,6 +72,15 @@ describe("loadSnapshot", () => {
     const { result, log } = load(fetchFrom({}));
     expect(await result).toBeUndefined();
     expect(log.warn).toHaveBeenLastCalledWith(expect.stringContaining("no snapshot at all"));
+  });
+
+  it("fails a build that requires a snapshot when both are down", async () => {
+    await expect(load(fetchFrom({}), { required: true }).result).rejects.toThrow(/requires one/);
+  });
+
+  it("still falls back on the previous deploy when a snapshot is required", async () => {
+    const { result } = load(fetchFrom(previousUp), { required: true });
+    expect(await result).toEqual(previousSnapshot);
   });
 
   it("refuses a previous snapshot that lacks a list", async () => {

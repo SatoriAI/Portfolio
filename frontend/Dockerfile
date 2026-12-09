@@ -23,6 +23,15 @@ ARG VITE_API_BASE_URL
 # build time, so changing it later needs a rebuild, not a restart.
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
+# Production fails its build rather than ship every API-backed section
+# loading to crawlers when neither the API nor the previous deploy's
+# /snapshot.json answers (scripts/prerender.mjs). Set here, not in CI or
+# package.json, because this stage builds only what deploys: CI and a laptop
+# have no API, and stay lenient. A Railway variable of the same name, 0,
+# lets one deploy through while both are down.
+ARG REQUIRE_SNAPSHOT=1
+ENV REQUIRE_SNAPSHOT=$REQUIRE_SNAPSHOT
+
 # Build the application
 RUN npm run build
 

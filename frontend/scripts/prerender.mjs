@@ -3,8 +3,10 @@
 // (src/lib/pageMeta.ts) and its content, rendered by the server build in
 // dist-ssr (src/entry-server.tsx), so a reader or a crawler that runs no
 // script reads the page it asked for. Also 404.html, the same app with an
-// empty root, which shows its not-found page under a real 404 status; the
-// sitemap; and serve.json's routes, which answer each address with its file
+// empty root and the not-found page's title, which shows its not-found page
+// under a real 404 status; the sitemap; the workshop's Atom feeds
+// (src/lib/workshopFeed.ts), each named in the head of every page in its
+// language; and serve.json's routes, which answer each address with its file
 // and each old one with a 301, while every other address falls through to
 // 404.html. The routes are merged into the serve.json the browser build
 // wrote, so its other settings keep their own owner. Each page also links the
@@ -14,7 +16,10 @@
 // from one snapshot (src/lib/snapshot.ts): each page is rendered with the
 // lists it reads and carries them for the browser, and the whole snapshot is
 // published for the next build to fall back on. A build the API does not
-// answer still deploys, with the previous deploy's lists or with none.
+// answer still deploys, with the previous deploy's lists or, unless
+// REQUIRE_SNAPSHOT is 1, with none: the Dockerfile sets it, so production
+// never ships its lists loading, while CI and a laptop, with no API, still
+// build.
 import { mkdir, readFile, rm, writeFile } from "fs/promises";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -28,7 +33,7 @@ const ROOT = '<div id="root"></div>';
 const {
   buildSnapshot,
   movedAddresses,
-  notFoundHtml,
+  notFoundPage,
   pageHtml,
   render,
   serveConfig,
@@ -36,6 +41,7 @@ const {
   snapshotElement,
   sitemapXml,
   sitePages,
+  workshopFeeds,
 } = await import(pathToFileURL(path.resolve("dist-ssr/entry-server.js")).href);
 
 const manifestFile = path.join(dist, ".vite", "manifest.json");
@@ -68,16 +74,19 @@ const chunkLinks = (modules) => {
 // The template as the browser build wrote it, before home's page replaces it.
 const template = await readFile(path.join(dist, "index.html"), "utf8");
 if (!template.includes(ROOT)) throw new Error(`index.html lacks ${ROOT}`);
-await writeFile(path.join(dist, "404.html"), notFoundHtml(template));
+await writeFile(path.join(dist, "404.html"), notFoundPage(template));
 
 // The site the previous deploy is at, for its snapshot: the live one unless set.
-const snapshot = await buildSnapshot(process.env.PREVIOUS_SITE_URL || undefined);
+const snapshot = await buildSnapshot(
+  process.env.PREVIOUS_SITE_URL || undefined,
+  process.env.REQUIRE_SNAPSHOT === "1",
+);
 if (snapshot) await writeFile(path.join(dist, SNAPSHOT_FILE), JSON.stringify(snapshot));
 
-for (const { address, file, head } of sitePages) {
+for (const { address, file, head, feedLink } of sitePages) {
   const { html: content, modules, lists } = await render(address, snapshot);
   const html = pageHtml(template, head)
-    .replace("  </head>", () => `${chunkLinks(modules)}  </head>`)
+    .replace("  </head>", () => `    ${feedLink}\n${chunkLinks(modules)}  </head>`)
     .replace(
       ROOT,
       () => `<div id="root">${content}</div>${lists ? `\n    ${snapshotElement(lists)}` : ""}`,
@@ -86,7 +95,11 @@ for (const { address, file, head } of sitePages) {
   await writeFile(path.join(dist, file), html);
 }
 
-await writeFile(path.join(dist, "sitemap.xml"), sitemapXml(sitePages.map((page) => page.head)));
+await writeFile(path.join(dist, "sitemap.xml"), sitemapXml(sitePages));
+for (const { file, xml } of workshopFeeds) {
+  await mkdir(path.dirname(path.join(dist, file)), { recursive: true });
+  await writeFile(path.join(dist, file), xml);
+}
 
 const configFile = path.join(dist, "serve.json");
 const config = await readFile(configFile, "utf8").then(JSON.parse, () => ({}));

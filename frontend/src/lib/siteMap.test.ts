@@ -11,6 +11,7 @@ import { researchThreadPaths } from "./researchThreads";
 import {
   absoluteUrl,
   canonicalPath,
+  lastModified,
   localizedRedirects,
   notFoundHtml,
   pageAddresses,
@@ -73,10 +74,11 @@ describe("the site's addresses", () => {
   });
 
   it("make a sitemap of canonical addresses, each with its alternates", () => {
-    const heads = pageAddresses(paths).map(({ language, path }) =>
-      pageMeta(path, language, pieces),
+    const xml = sitemapXml(
+      pageAddresses(paths).map(({ language, path }) => ({
+        head: pageMeta(path, language, pieces),
+      })),
     );
-    const xml = sitemapXml(heads);
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
     // Every page twice, but clock, written in Polish only, once.
     expect(xml.match(/<loc>/g)).toHaveLength(paths.length * 2 - 1);
@@ -87,6 +89,20 @@ describe("the site's addresses", () => {
       '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.dawidhanrahan.com/workshop/heat"/>',
     );
     expect(xml.match(/<xhtml:link/g)).toHaveLength((paths.length - 1) * 2 * 3);
+  });
+
+  it("date a piece in the sitemap, and no other page", () => {
+    const xml = sitemapXml(
+      pageAddresses(paths).map(({ language, path }) => ({
+        head: pageMeta(path, language, pieces),
+        lastmod: lastModified(path, pieces),
+      })),
+    );
+    expect(xml).toContain(
+      "<loc>https://www.dawidhanrahan.com/workshop/heat</loc>\n    <lastmod>2026-10-01</lastmod>",
+    );
+    expect(xml).toContain("<loc>https://www.dawidhanrahan.com/experience</loc>\n    <xhtml:link");
+    expect(xml.match(/<lastmod>/g)).toHaveLength(3);
   });
 
   it("cover every published piece, as the site's own parser reads the folder", () => {
@@ -118,6 +134,23 @@ describe("the site's addresses", () => {
   });
 });
 
+describe("lastModified", () => {
+  const dated = (path: string, date: string) =>
+    parseArticle(path, `---\ntitle: T\ndate: ${date}\nformat: figure\n---\nText.`);
+
+  it("is the later date of a piece written in both languages", () => {
+    const both = [dated("heat.en.md", "2026-10-01"), dated("heat.pl.md", "2026-10-05")];
+    expect(lastModified("/workshop/heat", both)).toBe("2026-10-05");
+  });
+
+  it("is nothing for any page but a published piece", () => {
+    const draft = [dated("heat.en.draft.md", "2026-10-01")];
+    expect(lastModified("/workshop/heat", draft)).toBeUndefined();
+    expect(lastModified("/workshop", pieces)).toBeUndefined();
+    expect(lastModified("/", pieces)).toBeUndefined();
+  });
+});
+
 describe("serveConfig", () => {
   const addresses = ["/", "/experience", "/pl", "/pl/experience"];
   const moved = localizedRedirects([{ from: "/academic", to: "/research" }]);
@@ -131,10 +164,12 @@ describe("serveConfig", () => {
       { source: "/pl", destination: "/pl/index.html" },
       { source: "/pl/experience", destination: "/pl/experience/index.html" },
     ]);
-    expect(config.redirects).toEqual([
-      { source: "/academic", destination: "/research", type: 301 },
-      { source: "/pl/academic", destination: "/pl/research", type: 301 },
-    ]);
+    expect(config.redirects).toEqual(
+      expect.arrayContaining([
+        { source: "/academic", destination: "/research", type: 301 },
+        { source: "/pl/academic", destination: "/pl/research", type: 301 },
+      ]),
+    );
     // Others' headers kept, then a page asked about on every visit, the bundle kept for good.
     expect(config.headers?.map((entry) => entry.source)).toEqual([
       "**",
@@ -142,8 +177,43 @@ describe("serveConfig", () => {
       "boot.js",
       "snapshot.json",
       "assets/**",
+      "workshop/feed.xml",
+      "pl/workshop/feed.xml",
+      "snapshot.json",
+      "vex-kb/*.json",
     ]);
     expect(config.headers?.[0]).toBe(security);
+  });
+
+  it("sends each page's file name to its address with a 301, and a trailing slash too", () => {
+    const config = serveConfig({}, addresses, []);
+    expect(config.trailingSlash).toBe(false);
+    expect(config.redirects).toEqual([
+      { source: "/index.html", destination: "/", type: 301 },
+      { source: "/experience/index.html", destination: "/experience", type: 301 },
+      { source: "/pl/index.html", destination: "/pl", type: 301 },
+      { source: "/pl/experience/index.html", destination: "/pl/experience", type: 301 },
+    ]);
+  });
+
+  it("keeps the files for machines out of search results, and no page", () => {
+    const noindexed = serveConfig({}, addresses, moved)
+      .headers?.filter((entry) => entry.headers.some((header) => header.key === "X-Robots-Tag"))
+      .map((entry) => [entry.source, entry.headers]);
+    expect(noindexed).toEqual([
+      ["snapshot.json", [{ key: "X-Robots-Tag", value: "noindex" }]],
+      ["vex-kb/*.json", [{ key: "X-Robots-Tag", value: "noindex" }]],
+    ]);
+  });
+
+  it("sends the feeds as Atom, asked about again on every visit", () => {
+    const feed = serveConfig({}, addresses, moved).headers?.find(
+      (entry) => entry.source === "pl/workshop/feed.xml",
+    );
+    expect(feed?.headers).toEqual([
+      { key: "Content-Type", value: "application/atom+xml; charset=utf-8" },
+      { key: "Cache-Control", value: "no-cache" },
+    ]);
   });
 
   it("gives the same file when merged twice, and keeps routes it does not own", () => {
