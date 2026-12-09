@@ -1,4 +1,3 @@
-import { Brain, Code } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { ApiSkill, mapApiSkillToUi } from "./skillsService";
@@ -76,14 +75,9 @@ describe("mapApiSkillToUi", () => {
     });
   });
 
-  it("maps the icon name to its component", () => {
-    expect(mapApiSkillToUi(bilingual, "en").icon).toBe(Brain);
-  });
-
-  // The backend's Icons choices and this map can drift apart; a new choice must
-  // not render nothing.
-  it("falls back to the Code icon for an unrecognised name", () => {
-    const unknown = { ...bilingual, icon: "Rocket" };
-    expect(mapApiSkillToUi(unknown, "en").icon).toBe(Code);
+  // Drawn by lib/skillIcon where the skill is shown, so its marks load with the
+  // pages that show them rather than with the lists every page can seed.
+  it("carries the icon's name through, not its drawing", () => {
+    expect(mapApiSkillToUi(bilingual, "en").icon).toBe("Brain");
   });
 });

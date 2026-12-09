@@ -4,6 +4,7 @@ import { TimelineAxis, TimelineGridlines } from "@/components/experience/Timelin
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { prefersReducedMotion } from "@/lib/media";
 import { EASE_BRAND } from "@/lib/motion";
+import { skillIcon } from "@/lib/skillIcon";
 import type { LaneSegment, SkillReach } from "@/lib/skillLanes";
 import type { UiSkill } from "@/lib/skillsService";
 import type { TimelineTick } from "@/lib/timeline";
@@ -275,7 +276,7 @@ const SkillLanes = ({
                 const selected = skill.id === selectedId;
                 const receded = band !== null && !lane?.roles.some((role) => role.id === band.id);
                 const years = lane?.years ?? null;
-                const Icon = skill.icon;
+                const Icon = skillIcon(skill.icon);
                 const proof = hasProof(skill, lane);
                 const proofOf = `${proofId}-${skill.id}`;
                 // A skill the chosen role did not use greys its words, which
