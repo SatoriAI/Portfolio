@@ -171,6 +171,14 @@ describe("pageMeta", () => {
     expect(section).toEqual({ name: "Research", href: `${SITE}/research` });
   });
 
+  it("leads to a piece in one language only through that language's pages", () => {
+    expect(pageMeta("/workshop/clock", "pl", pieces).breadcrumbs).toEqual([
+      { name: "Home", href: `${SITE}/` },
+      { name: "In the workshop", href: `${SITE}/workshop` },
+      { name: "Clock", href: `${SITE}/workshop/clock` },
+    ]);
+  });
+
   it("gives home and an unknown address no trail", () => {
     expect(pageMeta("/", "en", pieces).breadcrumbs).toEqual([]);
     expect(pageMeta("/nope", "en", pieces).breadcrumbs).toEqual([]);

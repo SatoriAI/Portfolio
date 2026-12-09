@@ -1,6 +1,7 @@
 ---
 title: Jedna fala przeciw twierdzeniu
 date: 2026-10-20
+updated: 2026-11-11
 format: proof
 summary: Jak jedna fala przy granicy rozdzielczości siatki obaliła nasze twierdzenie i co zostało po naprawie.
 description: Jak jedna fala przy granicy rozdzielczości siatki obaliła nasze twierdzenie o zbieżności, gdzie dowód ją przepuścił i co zostało po naprawie.

@@ -95,6 +95,13 @@ const value = (head: PageHead, key: string) =>
   pageHeadTags(head).find((tag) => Object.values(tag.key).includes(key))?.value;
 
 describe("pageHeadTags", () => {
+  it("names the workshop's feed in the page's language, and none without an address", () => {
+    const feed = (head: PageHead) => value(head, "application/atom+xml");
+    expect(feed(research)).toBe(`${SITE}/pl/workshop/feed.xml`);
+    expect(feed(piece)).toBe(`${SITE}/workshop/feed.xml`);
+    expect(feed(notFound)).toBeNull();
+  });
+
   it("names the page's locale, the other one, and an alternate per language", () => {
     expect(value(research, "og:locale")).toBe("pl_PL");
     expect(value(research, "og:locale:alternate")).toBe("en_GB");
@@ -133,6 +140,7 @@ describe("pageHeadTags", () => {
       ["alternate", "en"],
       ["alternate", "pl"],
       ["alternate", "x-default"],
+      ["alternate", "application/atom+xml"],
     ]);
   });
 });

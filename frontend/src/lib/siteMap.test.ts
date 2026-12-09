@@ -143,6 +143,14 @@ describe("lastModified", () => {
     expect(lastModified("/workshop/heat", both)).toBe("2026-10-05");
   });
 
+  it("is when a piece was updated, where it was", () => {
+    const updated = parseArticle(
+      "heat.en.md",
+      "---\ntitle: T\ndate: 2026-10-01\nupdated: 2026-11-11\nformat: figure\n---\nText.",
+    );
+    expect(lastModified("/workshop/heat", [updated])).toBe("2026-11-11");
+  });
+
   it("is nothing for any page but a published piece", () => {
     const draft = [dated("heat.en.draft.md", "2026-10-01")];
     expect(lastModified("/workshop/heat", draft)).toBeUndefined();
@@ -185,15 +193,13 @@ describe("serveConfig", () => {
     expect(config.headers?.[0]).toBe(security);
   });
 
-  it("sends each page's file name to its address with a 301, and a trailing slash too", () => {
-    const config = serveConfig({}, addresses, []);
-    expect(config.trailingSlash).toBe(false);
-    expect(config.redirects).toEqual([
-      { source: "/index.html", destination: "/", type: 301 },
-      { source: "/experience/index.html", destination: "/experience", type: 301 },
-      { source: "/pl/index.html", destination: "/pl", type: 301 },
-      { source: "/pl/experience/index.html", destination: "/pl/experience", type: 301 },
+  it("redirects nothing but the old addresses, so a shared link keeps its query", () => {
+    const config = serveConfig({}, addresses, moved);
+    expect(config.redirects?.map((redirect) => redirect.source)).toEqual([
+      "/academic",
+      "/pl/academic",
     ]);
+    expect(config).not.toHaveProperty("trailingSlash");
   });
 
   it("keeps the files for machines out of search results, and no page", () => {

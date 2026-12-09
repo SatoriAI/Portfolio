@@ -65,6 +65,14 @@ describe("parseArticle", () => {
     });
   });
 
+  it("reads when a piece was updated, and refuses an update dated before it was published", () => {
+    const dated = (lines: string) => file(`title: X\ndate: 2026-10-20\nformat: proof\n${lines}`);
+    expect(parseArticle("x.en.md", dated("updated: 2026-11-11")).updated).toBe("2026-11-11");
+    expect(parseArticle("x.en.md", dated("")).updated).toBeUndefined();
+    expect(() => parseArticle("x.en.md", dated("updated: 2026-10-19"))).toThrow();
+    expect(() => parseArticle("x.en.md", dated("updated: soon"))).toThrow();
+  });
+
   it("refuses a file without a language in its name, or without a date", () => {
     expect(() => parseArticle("grokking.md", file(header))).toThrow();
     expect(() => parseArticle("grokking.pl.md", file("title: X\nformat: proof"))).toThrow();

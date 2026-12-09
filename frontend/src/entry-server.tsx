@@ -29,7 +29,7 @@ import {
   sitePaths,
 } from "@/lib/siteMap";
 import { loadSnapshot, type Snapshot, SNAPSHOT_FILE, snapshotElement } from "@/lib/snapshot";
-import { feedLinkTag, feedPath, feedXml } from "@/lib/workshopFeed";
+import { feedPath, feedXml } from "@/lib/workshopFeed";
 import { preparePage } from "@/pages/routes";
 
 import App, { AppRoutes } from "./App";
@@ -97,9 +97,8 @@ export const buildSnapshot = (previousSiteUrl = SITE_URL, required = false) =>
 
 /**
  * Every page in both languages, from the same sources the app routes on
- * (lib/siteMap.ts), each with its head (lib/pageMeta.ts), the tag naming
- * the workshop's feed in its language, and when it last changed, where
- * that is known.
+ * (lib/siteMap.ts), each with its head (lib/pageMeta.ts) and when it last
+ * changed, where that is known.
  */
 export const sitePages = pageAddresses(
   sitePaths(
@@ -110,7 +109,6 @@ export const sitePages = pageAddresses(
   address,
   file: pageFile(address),
   head: pageMeta(path, language, workshopArticles),
-  feedLink: feedLinkTag(language),
   lastmod: lastModified(path, workshopArticles),
 }));
 

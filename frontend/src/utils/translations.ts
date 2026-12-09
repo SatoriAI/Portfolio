@@ -1381,7 +1381,7 @@ const copy = {
           question:
             "Co proste zadania matematyczne mogą zdradzić o tym, jak modele uczą się radzić sobie z nowymi zadaniami?",
           metaDescription:
-            "Mały model uczy się dodawania na zegarze o 113 miejscach: najpierw zapamiętuje, potem uogólnia. Badam, co zmienia się w nim w tym momencie.",
+            "Mały model uczy się dodawania na zegarze ze 113 polami: najpierw zapamiętuje, potem uogólnia. Badam, co zmienia się w nim w tym momencie.",
         },
         jacobiQuantum: {
           title: "Od jądra ciepła do algorytmu kwantowego",

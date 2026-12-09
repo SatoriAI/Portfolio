@@ -83,10 +83,10 @@ const snapshot = await buildSnapshot(
 );
 if (snapshot) await writeFile(path.join(dist, SNAPSHOT_FILE), JSON.stringify(snapshot));
 
-for (const { address, file, head, feedLink } of sitePages) {
+for (const { address, file, head } of sitePages) {
   const { html: content, modules, lists } = await render(address, snapshot);
   const html = pageHtml(template, head)
-    .replace("  </head>", () => `    ${feedLink}\n${chunkLinks(modules)}  </head>`)
+    .replace("  </head>", () => `${chunkLinks(modules)}  </head>`)
     .replace(
       ROOT,
       () => `<div id="root">${content}</div>${lists ? `\n    ${snapshotElement(lists)}` : ""}`,

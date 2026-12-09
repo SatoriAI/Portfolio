@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type ArticleHeader, parseArticle } from "./workshop";
-import { feedLinkTag, feedPath, feedXml } from "./workshopFeed";
+import { feedPath, feedXml } from "./workshopFeed";
 
 const piece = (path: string, title: string, date: string, summary = "A summary.") =>
   parseArticle(
@@ -48,6 +48,16 @@ describe("feedXml", () => {
     expect(feedXml("pl", pieces)).toContain("<updated>2026-10-01T00:00:00Z</updated>\n  <author>");
   });
 
+  it("dates an updated piece, and the feed, by its update", () => {
+    const updated = parseArticle(
+      "heat.en.md",
+      "---\ntitle: Heat\ndate: 2026-10-01\nupdated: 2026-11-11\nformat: figure\n---\nText.",
+    );
+    const xml = feedXml("en", [updated]);
+    expect(xml).toContain("<published>2026-10-01T00:00:00Z</published>");
+    expect(xml.match(/<updated>2026-11-11T00:00:00Z<\/updated>/g)).toHaveLength(2);
+  });
+
   it("dates a language with no piece of its own by the other's newest", () => {
     const englishOnly = pieces.filter((p) => p.language === "en");
     expect(feedXml("pl", englishOnly)).toContain("<updated>2026-10-06T00:00:00Z</updated>");
@@ -58,14 +68,5 @@ describe("feedXml", () => {
     const xml = feedXml("en", [piece("amp.en.md", "Fourier & <heat>", "2026-10-01", `"x" 'y'`)]);
     expect(xml).toContain("<title>Fourier &amp; &lt;heat&gt;</title>");
     expect(xml).toContain("<summary>&quot;x&quot; &apos;y&apos;</summary>");
-  });
-});
-
-describe("feedLinkTag", () => {
-  it("names the feed by type before anything else, so it is never read as an hreflang alternate", () => {
-    const tag = feedLinkTag("pl");
-    expect(tag).toMatch(/^<link rel="alternate" type="application\/atom\+xml" /);
-    expect(tag).not.toContain("hreflang");
-    expect(tag).toContain('href="https://www.dawidhanrahan.com/pl/workshop/feed.xml"');
   });
 });

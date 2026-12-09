@@ -1,6 +1,8 @@
 import type { Language } from "./locale";
 import type { PageHead } from "./pageMeta";
+import { SITE_URL } from "./siteMap";
 import { AUTHOR_URL, structuredData } from "./structuredData";
+import { feedPath } from "./workshopFeed";
 
 /**
  * One tag in the document head, found by its key attributes
@@ -62,6 +64,14 @@ export const pageHeadTags = (head: PageHead) => {
         value: href(hreflang),
       }),
     ),
+    // Keyed by its type, which is written before the href, so no hreflang
+    // check ever counts it; a page without an address names no feed either.
+    {
+      tag: "link",
+      key: { rel: "alternate", type: "application/atom+xml" },
+      attribute: "href",
+      value: canonical && `${SITE_URL}${feedPath(language)}`,
+    },
     {
       tag: "script",
       key: { type: "application/ld+json" },

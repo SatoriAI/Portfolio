@@ -149,7 +149,9 @@ export const pageMeta = (
         language: shown.language,
         published: shown.date,
       },
-      breadcrumbs: trail(language, "/workshop", { name: shown.title, href: canonical }),
+      // In the piece's own language, as its canonical address is, so a piece
+      // in one language never mixes two in one trail.
+      breadcrumbs: trail(shown.language, "/workshop", { name: shown.title, href: canonical }),
     };
   }
 

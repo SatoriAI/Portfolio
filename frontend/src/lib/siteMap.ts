@@ -1,7 +1,7 @@
 import { LANGUAGES, localizedPath } from "./locale";
 import type { PageHead } from "./pageMeta";
 import { SNAPSHOT_FILE } from "./snapshot";
-import type { ArticleHeader } from "./workshop";
+import { type ArticleHeader, lastChanged } from "./workshop";
 
 /**
  * The site's addresses as a crawler and the static server see them, built
@@ -47,8 +47,8 @@ export const pageFile = (address: string) =>
 
 /**
  * When the page at `path` last changed, as far as the site knows: a piece's
- * `date`, the later of its two where it was written in both languages and
- * they differ. Nothing for any other page: its content is the code's and
+ * `updated` date, else its `date` (lib/workshop.ts), the later of its two
+ * where it was written in both languages and they differ. Nothing for any other page: its content is the code's and
  * the API's, which no date in the repo follows, and a sitemap that stamped
  * the build's time on every page would only teach a crawler to ignore it.
  */
@@ -56,7 +56,7 @@ export const lastModified = (path: string, pieces: readonly ArticleHeader[]) => 
   const slug = /^\/workshop\/([^/]+)$/.exec(path)?.[1];
   return pieces
     .filter((piece) => !piece.draft && piece.slug === slug)
-    .map((piece) => piece.date)
+    .map(lastChanged)
     .sort()
     .pop();
 };
@@ -102,7 +102,6 @@ export const localizedRedirects = (redirects: readonly { from: string; to: strin
 type Route = { source: string; destination: string };
 type Headers = { source: string; headers: { key: string; value: string }[] };
 type ServeConfig = {
-  trailingSlash?: boolean;
   headers?: Headers[];
   rewrites?: Route[];
   redirects?: (Route & { type: number })[];
@@ -154,28 +153,25 @@ const OUR_HEADERS = [...CACHE_HEADERS, ...FEED_HEADERS, ...NOINDEX_HEADERS];
 /**
  * `serve.json` with the site's routes merged into `config`, the settings
  * another step may already have written. Each address is answered with its
- * own file (the server matches a source in any case, so `/Experience` opens
- * `/experience`; with directory listing off, a folder the build wrote is
- * answered only through these), each old address with a 301, and so is an
- * address with a trailing slash or its file's name (`/pl/`,
- * `/experience/index.html`), to the one form the site links to. The case is
- * left to the canonical tag: the server matches a redirect's source in any
- * case too, so `/Experience` to `/experience` would answer `/experience`
- * with itself, forever. A route or header already there for one of these
- * sources is replaced, so merging twice gives the same file.
+ * own file (the server matches a source with its trailing slash removed and
+ * in any case, so `/Experience/` is `/experience`; with directory listing
+ * off, a folder the build wrote is answered only through these), each old
+ * address with a 301. The other spellings of an address are left to its
+ * canonical tag rather than redirected: the server drops the query string
+ * on a redirect, so `/experience/?utm_source=x` would lose what the link
+ * was shared with, and it matches a redirect's source in any case, so
+ * `/Experience` to `/experience` would answer `/experience` with itself. A
+ * route or header already there for one of these sources is replaced, so
+ * merging twice gives the same file.
  */
 export const serveConfig = (
   config: ServeConfig,
   addresses: readonly string[],
   redirects: readonly { from: string; to: string }[],
 ): ServeConfig => {
-  const moved = [
-    ...redirects,
-    ...addresses.map((address) => ({ from: `/${pageFile(address)}`, to: address })),
-  ];
   const ours = new Set([
     ...addresses,
-    ...moved.map((redirect) => redirect.from),
+    ...redirects.map((redirect) => redirect.from),
     ...OUR_HEADERS.map((entry) => entry.source),
   ]);
   const theirs = <R extends { source: string }>(routes: R[] = []) =>
@@ -185,12 +181,10 @@ export const serveConfig = (
     // No `/404` or `/index` aliases, and no listing of a folder such as /fonts/.
     cleanUrls: false,
     directoryListing: false,
-    // Checked before any route, and never for `/` itself.
-    trailingSlash: false,
     headers: [...theirs(config.headers), ...OUR_HEADERS],
     redirects: [
       ...theirs(config.redirects),
-      ...moved.map(({ from, to }) => ({ source: from, destination: to, type: 301 })),
+      ...redirects.map(({ from, to }) => ({ source: from, destination: to, type: 301 })),
     ],
     rewrites: [
       ...theirs(config.rewrites),
