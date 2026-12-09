@@ -132,3 +132,6 @@ export const notFoundPage = (template: string) => pageHtml(notFoundHtml(template
 export const movedAddresses = localizedRedirects(redirects);
 
 export { pageHtml, serveConfig, sitemapXml, SNAPSHOT_FILE, snapshotElement };
+
+// For scripts/check-dist.mjs, which weighs what each page loads.
+export { firstVisitScripts, scriptBudgetProblem } from "@/lib/scriptBudget";
