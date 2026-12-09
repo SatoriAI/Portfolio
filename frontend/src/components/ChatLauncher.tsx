@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { MessageSquare } from "lucide-react";
 
+import { preloadChatWidget } from "@/components/chat/loadChatWidget";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,9 +12,11 @@ type ChatLauncherProps = {
   aside?: boolean;
 };
 
-// Warm the Markdown renderer chunk while the visitor is still deciding to open
-// the chat, so the first answer never waits on a download.
-const preloadMarkdown = () => {
+// Warm the widget's chunk and the Markdown renderer's while the visitor is
+// still deciding to open the chat, so neither the panel nor the first answer
+// waits on a download. A finger's touch is a pointerenter too, ahead of the tap.
+const preloadChat = () => {
+  void preloadChatWidget();
   void import("@/components/chat/MarkdownMessage");
 };
 
@@ -23,8 +26,8 @@ const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
     <Button
       ref={ref}
       onClick={onClick}
-      onMouseEnter={preloadMarkdown}
-      onFocus={preloadMarkdown}
+      onPointerEnter={preloadChat}
+      onFocus={preloadChat}
       aria-label={label}
       className={cn(
         "fixed right-6 z-40 h-14 w-14 rounded-xl shadow-float-edged transition-[transform,opacity,visibility,background-color,color,box-shadow] duration-200 ease-brand motion-reduce:transform-none",
