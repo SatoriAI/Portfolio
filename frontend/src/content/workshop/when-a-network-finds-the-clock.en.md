@@ -3,6 +3,7 @@ title: When a network finds the clock
 date: 2026-10-01
 format: figure
 summary: Grokking, symmetries and the search for rules hidden inside a model.
+description: A small transformer learns addition modulo 113 and generalises long after mastering its training set. We look for a clock-like rule in its activations.
 related: /research
 figure: grokking
 tags: AI, Science

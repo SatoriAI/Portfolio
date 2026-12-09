@@ -50,17 +50,40 @@ export const threadForAnchor = (hash: string) =>
 
 type Copy = (typeof translations)["en"];
 
-/** A thread's title and its one-line question, from the page's copy in one language. */
-export const threadCopy = (t: Copy, slug: ResearchSlug): { title: string; lead: string } => {
+/**
+ * A thread's title, its one-line question, and the description a search
+ * result shows: the question runs too long or too short for a snippet, and
+ * the page shows only the question, so the two are written separately.
+ */
+export const threadCopy = (
+  t: Copy,
+  slug: ResearchSlug,
+): { title: string; lead: string; description: string } => {
   const story = t.academic.story;
   switch (slug) {
     case "heat-kernels":
-      return { title: story.kernels.title, lead: story.kernels.leadLine };
+      return {
+        title: story.kernels.title,
+        lead: story.kernels.leadLine,
+        description: story.kernels.metaDescription,
+      };
     case "generalisation":
-      return { title: t.academic.interests.transformers.title, lead: story.transformers.question };
+      return {
+        title: t.academic.interests.transformers.title,
+        lead: story.transformers.question,
+        description: story.transformers.metaDescription,
+      };
     case "neural-operators":
-      return { title: story.neuralOperators.title, lead: story.neuralOperators.leadLine };
+      return {
+        title: story.neuralOperators.title,
+        lead: story.neuralOperators.leadLine,
+        description: story.neuralOperators.metaDescription,
+      };
     case "quantum-algorithm":
-      return { title: story.jacobiQuantum.title, lead: story.jacobiQuantum.leadLine };
+      return {
+        title: story.jacobiQuantum.title,
+        lead: story.jacobiQuantum.leadLine,
+        description: story.jacobiQuantum.metaDescription,
+      };
   }
 };

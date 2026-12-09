@@ -19,6 +19,12 @@ type SectionHeadingProps = {
   align?: "left" | "center";
   /** Heading level: h1 for a page title, h2 for a section. */
   level?: 1 | 2;
+  /**
+   * Which line is the heading. The eyebrow, on a page whose title is a
+   * slogan, so the heading names what the page is about; the title then
+   * stays a paragraph. Both look the same either way.
+   */
+  heading?: "title" | "eyebrow";
   className?: string;
 };
 
@@ -30,23 +36,36 @@ const SectionHeading = ({
   note,
   align = "left",
   level = 2,
+  heading = "title",
   className,
 }: SectionHeadingProps) => {
   const Heading = level === 1 ? "h1" : "h2";
+  const Eyebrow = heading === "eyebrow" ? Heading : "p";
+  const Title = heading === "eyebrow" ? "p" : Heading;
   const centered = align === "center";
 
   return (
     <Reveal className={cn("mb-8 md:mb-12", centered && "text-center", className)}>
       {eyebrow && (
-        // A point the home page's circuit runs past (see Circuit).
-        <p
+        // A point the home page's circuit runs past (see Circuit). As a
+        // heading it would be set semibold; font-normal keeps it a label.
+        <Eyebrow
           data-circuit-node
-          className="mb-3 font-mono text-meta uppercase tracking-widest text-iris"
+          className="mb-3 font-mono text-meta font-normal uppercase tracking-widest text-iris"
         >
           {eyebrow}
-        </p>
+        </Eyebrow>
       )}
-      <Heading className={cn("text-h2-sm md:text-h2", centered && "mx-auto")}>{title}</Heading>
+      <Title
+        className={cn(
+          "text-h2-sm md:text-h2",
+          // As a paragraph it takes the weight and colour every heading has (index.css).
+          Title === "p" && "font-semibold text-foreground",
+          centered && "mx-auto",
+        )}
+      >
+        {title}
+      </Title>
       {(leadLine || lead || note) && (
         <div className="mt-4 space-y-2 text-base text-muted-foreground md:text-body-lg">
           {leadLine && (

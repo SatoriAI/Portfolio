@@ -3,6 +3,7 @@ title: One wave against a theorem
 date: 2026-10-20
 format: proof
 summary: How a single wave at the limit of the grid's resolution refuted our theorem, and what was left after the repair.
+description: How one wave at the limit of the grid's resolution refuted our convergence theorem, where the proof let it through, and what was left after the repair.
 related: /research
 tags: Mathematics, Science, AI
 figure: bandedge

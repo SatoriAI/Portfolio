@@ -522,6 +522,8 @@ const copy = {
           title: "Heat kernels",
           leadLine:
             "How can we describe the spread of heat when the geometry of a space complicates the answer?",
+          metaDescription:
+            "Sharp estimates of heat kernels on segments, cones and double cones: how heat spreads when the boundary and the tip of a space change the answer.",
           stages: {
             map: "A map of influence",
             geometry: "Why isn’t distance alone enough?",
@@ -570,11 +572,15 @@ const copy = {
         transformers: {
           question:
             "What can simple sums reveal about how AI models learn to handle unfamiliar examples?",
+          metaDescription:
+            "A small model learns addition on a clock with 113 places: first it memorises, then it generalises. I study what changes inside it at that moment.",
         },
         jacobiQuantum: {
           title: "From heat kernels to a quantum algorithm",
           leadLine:
             "Imagine a long rod. One part of it is hot and the rest is cooler. Can a quantum computer calculate how much heat will be in the marked region A a moment later, without simulating the whole rod?",
+          metaDescription:
+            "Can a quantum computer tell how much heat reaches one region of a rod without simulating the whole rod? A research plan built on heat kernel estimates.",
           introTitle: "One number, a new question",
           intro:
             "Region A cannot simply be cut out. Heat from other parts of the rod, including distant ones, can change the result. I want to establish how large a neighbourhood has to be included so that the error from leaving out the rest stays within an agreed limit.",
@@ -609,6 +615,8 @@ const copy = {
           title: "From heat kernels to neural operators",
           leadLine:
             "Can the spreading of heat and the multiplication of functions be built into a model that solves an equation of physics, with every parameter taken from a proof rather than learned from data?",
+          metaDescription:
+            "A model built from heat diffusion and pointwise multiplication that approximates the solution of Darcy's equation, with every parameter taken from a proof.",
           stages: [
             {
               id: "idea",
@@ -1322,6 +1330,8 @@ const copy = {
           title: "Jądra ciepła",
           leadLine:
             "Jak opisać rozchodzenie się ciepła, gdy kształt przestrzeni komplikuje odpowiedź?",
+          metaDescription:
+            "Ostre oszacowania jąder ciepła na odcinku, stożku i podwójnym stożku: jak rozchodzi się ciepło, gdy brzeg i wierzchołek przestrzeni zmieniają odpowiedź.",
           stages: {
             map: "Mapa wpływu",
             geometry: "Dlaczego sama odległość nie wystarcza?",
@@ -1370,11 +1380,15 @@ const copy = {
         transformers: {
           question:
             "Co proste zadania matematyczne mogą zdradzić o tym, jak modele uczą się radzić sobie z nowymi zadaniami?",
+          metaDescription:
+            "Mały model uczy się dodawania na zegarze o 113 miejscach: najpierw zapamiętuje, potem uogólnia. Badam, co zmienia się w nim w tym momencie.",
         },
         jacobiQuantum: {
           title: "Od jądra ciepła do algorytmu kwantowego",
           leadLine:
             "Wyobraź sobie długi pręt. Jeden jego fragment jest gorący, a reszta chłodniejsza. Czy komputer kwantowy może obliczyć, ile ciepła znajdzie się po chwili w zaznaczonym obszarze A, bez symulowania całego pręta?",
+          metaDescription:
+            "Czy komputer kwantowy obliczy, ile ciepła dotrze do jednego obszaru pręta, bez symulowania całego pręta? Plan badań oparty na oszacowaniach jądra ciepła.",
           introTitle: "Jedna liczba, nowe pytanie",
           intro:
             "Nie można po prostu wyciąć obszaru A. Ciepło z innych części pręta, także odległych, może zmienić wynik. Chcę ustalić, jak duże otoczenie trzeba uwzględnić, aby błąd spowodowany pominięciem reszty mieścił się w przyjętym progu.",
@@ -1409,6 +1423,8 @@ const copy = {
           title: "Od jądra ciepła do operatorów neuronowych",
           leadLine:
             "Czy z rozchodzenia się ciepła i mnożenia funkcji da się zbudować model, który rozwiązuje równanie fizyki, a wszystkie jego parametry wynikają z dowodu, a nie z uczenia na danych?",
+          metaDescription:
+            "Model zbudowany z dyfuzji ciepła i mnożenia funkcji, który przybliża rozwiązanie równania Darcy’ego, a każdy jego parametr wynika z dowodu, nie z danych.",
           stages: [
             {
               id: "idea",

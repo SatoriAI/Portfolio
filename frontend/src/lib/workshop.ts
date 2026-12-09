@@ -12,6 +12,8 @@ import { typeset } from "./typography.ts";
  *   date     YYYY-MM-DD, when it was published
  *   format   figure | production | proof — what kind of piece it is
  *   summary  one sentence, shown in the lists
+ *   description  the piece in a search result, 120 to 155 characters, never
+ *            shown on the site; the summary stands in without it (optional)
  *   related  a page it belongs with, e.g. /research (optional)
  *   figure   the piece's evidence in small, by name, e.g. grokking: shown
  *            on the home page and the index (optional). In the piece's own
@@ -39,6 +41,8 @@ export type WorkshopArticle = {
   date: string;
   format: WorkshopFormat;
   summary: string;
+  /** What a search result says of the piece, where the summary is too short for it. */
+  description?: string;
   related?: string;
   /** The name of the piece's small figure, if it has one. */
   figure?: string;
@@ -109,6 +113,7 @@ export const parseArticle = (path: string, raw: string): WorkshopArticle => {
     date: header.date,
     format,
     summary: typeset(header.summary ?? "", name[2]),
+    description: header.description ? typeset(header.description, name[2]) : undefined,
     related: header.related || undefined,
     figure: header.figure || undefined,
     showcase: header.showcase === "yes",

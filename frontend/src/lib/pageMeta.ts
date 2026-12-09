@@ -39,10 +39,11 @@ const everyLanguage = (path: string): PageHead["alternates"] => [
 /**
  * The head of the page at `path` (the router's path, without the language
  * prefix, in any case) in `language`. A workshop piece takes its title and
- * summary from `pieces`, as the page shows it; a piece written in one
- * language only names that language's address as canonical and has no
- * alternates. Any other path is not-found, without an address. Drafts count
- * only when asked for, as the workshop's pages show them (showDrafts).
+ * summary from `pieces`, as the page shows it, unless it has a description
+ * of its own for search results; a piece written in one language only names
+ * that language's address as canonical and has no alternates. Any other path
+ * is not-found, without an address. Drafts count only when asked for, as the
+ * workshop's pages show them (showDrafts).
  */
 export const pageMeta = (
   path: string,
@@ -64,14 +65,14 @@ export const pageMeta = (
     };
   }
 
-  // A research thread's page, titled by the thread, its question for the description.
+  // A research thread's page, titled by the thread, described for a search result.
   const thread = findThread(/^\/research\/([^/]+)$/.exec(page)?.[1]);
   if (thread) {
-    const { title, lead } = threadCopy(translations[language], thread.slug);
+    const { title, description } = threadCopy(translations[language], thread.slug);
     return {
       language,
       title: `${title} · Dawid Hanrahan`,
-      description: lead,
+      description,
       canonical: urlIn(language, page),
       alternates: everyLanguage(page),
     };
@@ -86,7 +87,7 @@ export const pageMeta = (
     return {
       language,
       title: `${shown.title} · Dawid Hanrahan`,
-      description: shown.summary,
+      description: shown.description ?? shown.summary,
       canonical: urlIn(shown.language, page),
       alternates: inBoth ? everyLanguage(page) : [],
     };

@@ -3,6 +3,7 @@ title: Czy z ciepła można zbudować inteligencję?
 date: 2026-10-03
 format: proof
 summary: Od jąder ciepła do matematycznych podstaw modeli rozwiązujących równania fizyki.
+description: Jak dyfuzja i mnożenie punktowe, bez żadnego treningu, przybliżają rozwiązanie równania Darcy’ego i gdzie przeszkadza skończona precyzja komputera.
 related: /research
 tags: Matematyka, Nauka, AI
 figure: heat
