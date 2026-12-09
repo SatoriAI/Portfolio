@@ -7,7 +7,7 @@
 // name no address at all, and leave the root empty; and no file
 // may carry a script that runs from inline, nor a theme baked into <html>,
 // nor lack boot.js (theme and language before the first paint), nor link a
-// file in assets/ the build did not write. An inline
+// file in assets/ the build did not write, nor an og:image it lacks. An inline
 // script would work locally and be blocked in production by the site's
 // policy (script-src 'self').
 import { access, readdir, readFile } from "fs/promises";
@@ -48,6 +48,16 @@ for (const file of files) {
   )) {
     if (!(await exists(path.join(dist, href)))) fail(`links ${href}, which the build lacks`);
   }
+
+  // Each page's preview is a file the build carries: a piece or a thread
+  // published since the cards were last drawn names a card not yet drawn.
+  const image =
+    /<meta property="og:image" content="https:\/\/www\.dawidhanrahan\.com\/([^"]+)"/.exec(
+      html,
+    )?.[1];
+  if (!image) fail("no og:image on the site");
+  else if (!(await exists(path.join(dist, image))))
+    fail(`og:image ${image} is not in the build: run \`node og/render-cards.mjs\` and commit it`);
 
   const canonicals = html.match(/<link rel="canonical"/g)?.length ?? 0;
   const hreflangs = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)"/g)].map(

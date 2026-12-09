@@ -62,6 +62,8 @@ const research: PageHead = {
     { hreflang: "pl", href: `${SITE}/pl/research` },
     { hreflang: "x-default", href: `${SITE}/research` },
   ],
+  image: `${SITE}/og/research/heat-kernels.pl.png`,
+  imageAlt: "Dawid Hanrahan · Badania: Jądra ciepła",
 };
 const notFound: PageHead = { ...research, canonical: null, alternates: [] };
 
@@ -144,8 +146,23 @@ describe("pageHtml", () => {
     expect(html).toContain('<meta property="og:locale" content="pl_PL" />');
   });
 
-  it("keeps everything else: the icons, the image, the JSON-LD and the app's script", () => {
-    expect(html).toContain('property="og:image"');
+  it("writes the page's image with its type, size and alt after it, once each", () => {
+    const image = /<meta property="og:image" [^>]*>(\s*<meta property="og:image:[^>]*>)*/.exec(
+      html,
+    );
+    expect(image?.[0]).toBe(
+      [
+        `<meta property="og:image" content="${SITE}/og/research/heat-kernels.pl.png" />`,
+        '<meta property="og:image:type" content="image/png" />',
+        '<meta property="og:image:width" content="1200" />',
+        '<meta property="og:image:height" content="630" />',
+        '<meta property="og:image:alt" content="Dawid Hanrahan · Badania: Jądra ciepła" />',
+      ].join("\n    "),
+    );
+    expect(count(/property="og:image/g)).toBe(5);
+  });
+
+  it("keeps everything else: the icons, the JSON-LD and the app's script", () => {
     expect(html).toContain('rel="apple-touch-icon"');
     expect(html).toContain('<script type="application/ld+json">');
     expect(html).toContain('<script type="module" src="/src/main.tsx"></script>');
