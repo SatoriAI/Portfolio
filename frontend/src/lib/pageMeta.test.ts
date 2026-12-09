@@ -91,6 +91,50 @@ describe("pageMeta", () => {
     expect(pageMeta("/workshop/new", "en", onlyDraft).canonical).toBeNull();
   });
 
+  it("makes a piece a BlogPosting dated by its header, in the language it is written in", () => {
+    expect(pageMeta("/workshop/clock", "pl", pieces).article).toEqual({
+      type: "BlogPosting",
+      headline: "Clock",
+      language: "en",
+      published: "2026-10-01",
+    });
+  });
+
+  it("makes a research thread an Article, without a date its source does not give", () => {
+    const { article, title } = pageMeta("/research/heat-kernels", "pl", pieces);
+    expect(article).toMatchObject({ type: "Article", language: "pl", published: null });
+    expect(title).toBe(`${article!.headline} · Dawid Hanrahan`);
+  });
+
+  it("makes no standalone page an article", () => {
+    for (const path of pageMetaPaths) expect(pageMeta(path, "en", pieces).article).toBeNull();
+  });
+
+  it("leads to a piece from home through its section, named in the page's language", () => {
+    expect(pageMeta("/workshop/heat", "pl", pieces).breadcrumbs).toEqual([
+      { name: "Strona główna", href: `${SITE}/pl` },
+      { name: "Z\u00a0warsztatu", href: `${SITE}/pl/workshop` },
+      { name: "Ciepło", href: `${SITE}/pl/workshop/heat` },
+    ]);
+  });
+
+  it("ends a trail at the page's canonical address", () => {
+    for (const path of ["/experience", "/research/neural-operators", "/workshop/clock"]) {
+      const head = pageMeta(path, "pl", pieces);
+      expect(head.breadcrumbs.at(-1)?.href).toBe(head.canonical);
+    }
+  });
+
+  it("gives a research thread the Research page as its section", () => {
+    const [, section] = pageMeta("/research/generalisation", "en", pieces).breadcrumbs;
+    expect(section).toEqual({ name: "Research", href: `${SITE}/research` });
+  });
+
+  it("gives home and an unknown address no trail", () => {
+    expect(pageMeta("/", "en", pieces).breadcrumbs).toEqual([]);
+    expect(pageMeta("/nope", "en", pieces).breadcrumbs).toEqual([]);
+  });
+
   it("gives an unknown address the not-found text and no address at all", () => {
     for (const path of ["/nope", "/workshop/nope", "/workshop/heat/more"]) {
       const head = pageMeta(path, "pl", pieces);

@@ -3,7 +3,8 @@
 // must name its language (Polish under pl/) and its canonical address, and its
 // alternates in both languages and x-default (a workshop piece written in one
 // language only has none), and carry its content in the root (with no list
-// still loading, when the build had the API's lists); 404.html must
+// still loading, when the build had the API's lists), and one JSON-LD block
+// that parses, naming the person, and a piece's BlogPosting; 404.html must
 // name no address at all, and leave the root empty; and no file
 // may carry a script that runs from inline, nor a theme baked into <html>,
 // nor lack boot.js (theme and language before the first paint), nor link a
@@ -75,6 +76,21 @@ for (const file of files) {
   const oneLanguagePiece =
     hreflangs.length === 0 && /(^|\/)workshop\/[^/]+\/index\.html$/.test(file);
   if (!complete && !oneLanguagePiece) fail(`alternates ${JSON.stringify(hreflangs)}`);
+
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  if (blocks.length !== 1) fail(`${blocks.length} JSON-LD blocks`);
+  for (const [, json] of blocks) {
+    let types;
+    try {
+      types = JSON.parse(json)["@graph"].map((node) => node["@type"]);
+    } catch (error) {
+      fail(`JSON-LD that does not parse: ${error.message}`);
+      continue;
+    }
+    if (!types.includes("Person")) fail("JSON-LD without the person");
+    if (/(^|\/)workshop\/[^/]+\/index\.html$/.test(file) && !types.includes("BlogPosting"))
+      fail("a piece without its BlogPosting");
+  }
 }
 
 // Every address the sitemap lists has its file, and so does 404.html. A file
