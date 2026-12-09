@@ -80,13 +80,13 @@ const trail = (language: Language, section: string, page?: { name: string; href:
 /**
  * The head of the page at `path` (the router's path, without the language
  * prefix, in any case) in `language`. A workshop piece takes its title and
- * summary from `pieces`, as the page shows it; a piece written in one
- * language only names that language's address as canonical and has no
- * alternates. A piece and a thread are previewed by their own card
- * (lib/shareCards.ts), a piece's in the language it is written in; every
- * other page by the site's. Any other path is not-found, without an
- * address. Drafts count only when asked for, as the workshop's pages show
- * them (showDrafts).
+ * summary from `pieces`, as the page shows it, unless it has a description
+ * of its own for search results; a piece written in one language only names
+ * that language's address as canonical and has no alternates. A piece and a
+ * thread are previewed by their own card (lib/shareCards.ts), a piece's in
+ * the language it is written in; every other page by the site's. Any other
+ * path is not-found, without an address. Drafts count only when asked for,
+ * as the workshop's pages show them (showDrafts).
  */
 export const pageMeta = (
   path: string,
@@ -111,15 +111,15 @@ export const pageMeta = (
     };
   }
 
-  // A research thread's page, titled by the thread, its question for the description.
+  // A research thread's page, titled by the thread, described for a search result.
   const thread = findThread(/^\/research\/([^/]+)$/.exec(page)?.[1]);
   if (thread) {
-    const { title, lead } = threadCopy(translations[language], thread.slug);
+    const { title, description } = threadCopy(translations[language], thread.slug);
     const canonical = urlIn(language, page);
     return {
       language,
       title: `${title} · Dawid Hanrahan`,
-      description: lead,
+      description,
       canonical,
       alternates: everyLanguage(page),
       ...cardImage(threadCard(thread.slug, language)),
@@ -138,7 +138,7 @@ export const pageMeta = (
     return {
       language,
       title: `${shown.title} · Dawid Hanrahan`,
-      description: shown.summary,
+      description: shown.description ?? shown.summary,
       canonical,
       alternates: inBoth ? everyLanguage(page) : [],
       // A draft has no card until it is published and the cards are drawn again.

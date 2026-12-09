@@ -39,6 +39,17 @@ describe("the page render at build time", () => {
     expect(errors).toEqual([]);
   });
 
+  it.each([
+    ["/experience", translations.en.nav.experience],
+    ["/research", translations.en.academic.eyebrow],
+    ["/education", translations.en.nav.education],
+    ["/pl/workshop", translations.pl.nav.workshop],
+  ])("heads %s with its topic, its slogan under it", async (address, topic) => {
+    const { html } = await render(address);
+    const headings = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map(([, text]) => textOf(text));
+    expect(headings).toEqual([words(topic)]);
+  });
+
   it("writes a Polish piece in Polish, its text included", async () => {
     const slug = "intelligence-from-heat";
     const file = fileURLToPath(new URL(`content/workshop/${slug}.pl.md`, import.meta.url));

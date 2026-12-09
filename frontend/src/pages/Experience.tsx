@@ -275,6 +275,7 @@ const Experience = () => {
         <HeaderShapes variant="experience" />
         <SectionHeading
           level={1}
+          heading="eyebrow"
           eyebrow={t.nav.experience}
           title={t.experience.title}
           leadLine={t.experience.subtitle}

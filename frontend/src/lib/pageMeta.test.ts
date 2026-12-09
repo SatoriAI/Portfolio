@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pages } from "@/config/navigation";
+import { translations } from "@/utils/translations";
 
 import { pageMeta, pageMetaPaths } from "./pageMeta";
 import type { ArticleHeader } from "./workshop";
@@ -67,6 +68,20 @@ describe("pageMeta", () => {
       description: "Ciepło, briefly",
       canonical: `${SITE}/pl/workshop/heat`,
     });
+  });
+
+  it("describes a piece by its own description where it has one, not its summary", () => {
+    const described = [{ ...piece("heat", "en", "Heat"), description: "Heat, for a search" }];
+    expect(pageMeta("/workshop/heat", "en", described).description).toBe("Heat, for a search");
+  });
+
+  it("describes a research thread apart from the question its page leads with", () => {
+    for (const language of ["en", "pl"] as const) {
+      const t = translations[language];
+      const { description } = pageMeta("/research/neural-operators", language, pieces);
+      expect(description).toBe(t.academic.story.neuralOperators.metaDescription);
+      expect(description).not.toBe(t.academic.story.neuralOperators.leadLine);
+    }
   });
 
   it("points a piece in one language only at that language, without alternates", () => {

@@ -47,6 +47,16 @@ describe("parseArticle", () => {
     expect(parseArticle("grokking.pl.md", file(header)).tags).toEqual([]);
   });
 
+  it("reads a description for search results apart from the summary, typeset", () => {
+    const described = parseArticle(
+      "grokking.pl.md",
+      file(`${header}\ndescription: Model najpierw zapamiętuje, a potem uogólnia.`),
+    );
+    expect(described.summary).toBe("Trzy przebiegi.");
+    expect(described.description).toBe("Model najpierw zapamiętuje, a\u00a0potem uogólnia.");
+    expect(parseArticle("grokking.pl.md", file(header)).description).toBeUndefined();
+  });
+
   it("marks a draft by its file name", () => {
     expect(parseArticle("grokking.en.draft.md", file(header))).toMatchObject({
       slug: "grokking",
