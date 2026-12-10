@@ -5,7 +5,7 @@ import type { ExhibitLabels } from "@/components/workshop/exhibits";
 import KeepWithLastWord, { TitleArrow } from "@/components/workshop/KeepWithLastWord";
 import MetaLine from "@/components/workshop/MetaLine";
 import { fillTemplate } from "@/lib/text";
-import type { ShownArticle, WorkshopLanguage } from "@/lib/workshop";
+import { fromIndexPage, type ShownArticle, type WorkshopLanguage } from "@/lib/workshop";
 
 /**
  * The workshop's index: a full-width row per piece, its evidence beside its
@@ -13,7 +13,8 @@ import type { ShownArticle, WorkshopLanguage } from "@/lib/workshop";
  * holds its details line (see MetaLine), the title (the row's one link),
  * then the summary. Pointing at or focusing a
  * row lights the mark in its exhibit that carries the result. A piece with
- * no exhibit keeps the text alone, across the row.
+ * no exhibit keeps the text alone, across the row. Each link carries the
+ * index's page, so the piece leads back to it (WorkshopArticle).
  */
 
 export type WorkshopIndexLabels = {
@@ -26,11 +27,13 @@ export type WorkshopIndexLabels = {
 
 type WorkshopIndexProps = {
   articles: readonly ShownArticle[];
+  /** The index's page these are on, counted from 1. */
+  page?: number;
   locale: string;
   labels: WorkshopIndexLabels;
 };
 
-const WorkshopIndex = ({ articles, locale, labels }: WorkshopIndexProps) => (
+const WorkshopIndex = ({ articles, page = 1, locale, labels }: WorkshopIndexProps) => (
   <ol className="border-t border-border">
     {articles.map((article) => {
       const exhibit = article.figure ? EXHIBITS[article.figure] : undefined;
@@ -57,6 +60,7 @@ const WorkshopIndex = ({ articles, locale, labels }: WorkshopIndexProps) => (
             <h2 className="mt-2 text-balance text-card-title-sm font-semibold md:text-card-title">
               <Link
                 to={`/workshop/${article.slug}`}
+                state={fromIndexPage(page)}
                 className="tap-target relative rounded-sm text-foreground underline-offset-4 transition-colors duration-200 hover:text-iris hover:underline group-focus-within/piece:text-iris group-hover/piece:text-iris"
               >
                 <KeepWithLastWord text={article.title}>

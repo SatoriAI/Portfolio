@@ -1,4 +1,4 @@
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import HeaderShapes from "@/components/brand/HeaderShapes";
 import StatusMessage from "@/components/feedback/StatusMessage";
@@ -21,7 +21,7 @@ import { translations } from "@/utils/translations";
  * the pages either side under them, then the shared closing. The first page
  * is `/workshop`, the rest `/workshop/page/<n>`; a page past the last, or not
  * written as a plain number, is not found, and `/workshop/page/1` goes to
- * `/workshop` (indexPageFor).
+ * `/workshop` by the router's redirects (config/navigation.ts).
  */
 const Workshop = () => {
   const { language } = useSettings();
@@ -31,11 +31,12 @@ const Workshop = () => {
   const { page: raw } = useParams();
   const articles = articlesFor(workshopArticles, language, { drafts: showDrafts });
   const at = indexPageFor(raw, pageCount(articles.length));
+  // NotFound is imported, not its lazy chunk from routes.ts: the browser
+  // takes over the server's 404.html here having loaded only this page's
+  // chunk, and a lazy one would suspend and blank the page. It costs this
+  // chunk under 1 kB gzip, as it does WorkshopArticle and ResearchThreadPage.
   if (at === null) return <NotFound />;
-  // The server answers this address with a 301 (config/navigation.ts); this
-  // is for a link followed inside the app.
-  if ("redirect" in at) return <Navigate to={at.redirect} replace />;
-  const shown = pageOf(articles, at.page);
+  const shown = pageOf(articles, at);
   const indexLabels = {
     minutes: w.minutes,
     onlyIn: w.onlyIn,
@@ -78,7 +79,12 @@ const Workshop = () => {
           <StatusMessage variant="empty" message={w.empty} />
         ) : (
           <>
-            <WorkshopIndex articles={shown.pieces} locale={language} labels={indexLabels} />
+            <WorkshopIndex
+              articles={shown.pieces}
+              page={shown.page}
+              locale={language}
+              labels={indexLabels}
+            />
             <WorkshopPager
               page={shown.page}
               total={shown.total}

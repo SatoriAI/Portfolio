@@ -199,18 +199,35 @@ export const parsePageNumber = (raw: string | undefined, total: number): number 
 };
 
 /**
- * What the index shows at `:page` (none for `/workshop` itself) when its
- * pieces fill `total` pages: that page, the first page's own address for
- * `1`, which is the first page's under another name, or nothing.
+ * The page the index shows at `:page` (none for `/workshop` itself) when its
+ * pieces fill `total` pages, or null for none. `1` is null too: it is the
+ * first page under a second name, which the router sends to `/workshop`
+ * (config/navigation.ts) before the index ever sees it.
  */
-export const indexPageFor = (
-  raw: string | undefined,
-  total: number,
-): { page: number } | { redirect: "/workshop" } | null => {
-  if (raw === undefined) return { page: 1 };
+export const indexPageFor = (raw: string | undefined, total: number): number | null => {
+  if (raw === undefined) return 1;
   const page = parsePageNumber(raw, total);
-  if (page === null) return null;
-  return page === 1 ? { redirect: "/workshop" } : { page };
+  return page === 1 ? null : page;
+};
+
+/**
+ * What a link from the index's page `page` carries in the router's location
+ * state, so the piece it opens can lead back to that page rather than the
+ * first. Nothing for the first page, whose address is the default.
+ */
+export const fromIndexPage = (page: number): { workshopPage: number } | undefined =>
+  page > 1 ? { workshopPage: page } : undefined;
+
+/**
+ * The index page a piece was opened from, read back from location `state`
+ * (fromIndexPage): a later page that still exists among `total`, else the
+ * first. State outlives a reload and comes from history, so it is checked.
+ */
+export const indexPageFrom = (state: unknown, total: number): number => {
+  const page = (state as { workshopPage?: unknown } | null)?.workshopPage;
+  return Number.isInteger(page) && (page as number) > 1 && (page as number) <= total
+    ? (page as number)
+    : 1;
 };
 
 /** One page of the index: its pieces, and the pages either side, where there are any. */

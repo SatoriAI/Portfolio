@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { queryStatus } from "@/components/feedback/queryStatus";
@@ -16,7 +16,13 @@ import { useScrollFrame } from "@/hooks/use-scroll-frame";
 import { useArticleText } from "@/lib/queries";
 import { fillTemplate, pad2 } from "@/lib/text";
 import { cn } from "@/lib/utils";
-import { articlesFor, splitSections } from "@/lib/workshop";
+import {
+  articlesFor,
+  indexPageFrom,
+  pageCount,
+  splitSections,
+  workshopPagePath,
+} from "@/lib/workshop";
 import NotFound from "@/pages/NotFound";
 import { translations } from "@/utils/translations";
 
@@ -46,6 +52,25 @@ import { translations } from "@/utils/translations";
  */
 const MEASURE = "md:mx-auto md:w-full md:max-w-[640px] lg:mx-0 lg:max-w-none";
 
+const noSubscription = () => () => {};
+
+/**
+ * Where the way back to the index leads: the index page the piece was
+ * opened from (WorkshopIndex carries it in the location's state), else the
+ * first. The build knows no state and writes the first, and the browser
+ * hydrates that same link before it moves to the page the reader came from,
+ * as a state kept across a reload would otherwise not match the HTML.
+ */
+const useIndexPath = (total: number) => {
+  const { state } = useLocation();
+  const page = useSyncExternalStore(
+    noSubscription,
+    () => indexPageFrom(state, total),
+    () => 1,
+  );
+  return workshopPagePath(page);
+};
+
 const WorkshopArticle = () => {
   const { slug } = useParams();
   const { language } = useSettings();
@@ -61,10 +86,12 @@ const WorkshopArticle = () => {
     },
     [asideRef],
   );
-  const article = articlesFor(workshopArticles, language, { drafts: showDrafts }).find(
+  const articles = articlesFor(workshopArticles, language, { drafts: showDrafts });
+  const article = articles.find(
     // Slugs are lower case; the address matches as the router does, in any case.
     (piece) => piece.slug === slug?.toLowerCase(),
   );
+  const indexPath = useIndexPath(pageCount(articles.length));
   const text = useArticleText(article);
   const sections = useMemo(() => (text.data ? splitSections(text.data) : []), [text.data]);
 
@@ -105,7 +132,7 @@ const WorkshopArticle = () => {
           <Grid gapY={24}>
             <Col spanMd={12} spanLg={3} className={MEASURE}>
               <Link
-                to="/workshop"
+                to={indexPath}
                 className="inline-flex w-fit items-center gap-1.5 rounded-sm font-mono text-meta text-iris underline decoration-1 underline-offset-4 transition-colors duration-200 hover:text-foreground lg:mt-1"
               >
                 <ArrowLeft aria-hidden="true" className="size-3.5" />
@@ -216,7 +243,7 @@ const WorkshopArticle = () => {
         next={
           article.related && relatedName
             ? { lead: w.related, label: relatedName, to: article.related }
-            : { lead: w.related, label: w.all, to: "/workshop" }
+            : { lead: w.related, label: w.all, to: indexPath }
         }
       />
     </>
