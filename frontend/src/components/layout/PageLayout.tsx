@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useRef } from "react";
 import { Outlet } from "react-router-dom";
 
+import { preloadChatWidget, useChatWidget, whenIdle } from "@/components/chat/loadChatWidget";
 import ChatLauncher from "@/components/ChatLauncher";
-import ChatWidget from "@/components/ChatWidget";
 import SiteFooter from "@/components/layout/SiteFooter";
 import SiteHeader from "@/components/layout/SiteHeader";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -28,14 +28,29 @@ const PageLayout = () => {
   // The head follows the page shown, whichever page it is (see usePageMeta).
   usePageMeta();
 
-  // The launcher unmounts while the chat is open, so Radix cannot return focus
-  // to it; do that here once it is back.
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  const wasChatOpenRef = useRef(false);
+  // The widget is a chunk of its own (see loadChatWidget), mounted once it
+  // has arrived. Asked to open before then, the chat opens when it does, with
+  // the question still pending; meanwhile the launcher shows it is busy. If the
+  // chunk cannot be fetched the chat closes again, so the launcher is there to
+  // try once more.
+  const ChatWidget = useChatWidget();
+  useEffect(() => whenIdle(() => void preloadChatWidget()), []);
   useEffect(() => {
-    if (wasChatOpenRef.current && !isOpen) launcherRef.current?.focus();
-    wasChatOpenRef.current = isOpen;
-  }, [isOpen]);
+    if (!isOpen) return;
+    void preloadChatWidget().then((loaded) => {
+      if (!loaded) closeVex();
+    });
+  }, [isOpen, closeVex]);
+  const isChatShown = isOpen && ChatWidget !== null;
+
+  // The launcher unmounts while the chat is shown, so Radix cannot return
+  // focus to it; do that here once it is back.
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const wasChatShownRef = useRef(false);
+  useEffect(() => {
+    if (wasChatShownRef.current && !isChatShown) launcherRef.current?.focus();
+    wasChatShownRef.current = isChatShown;
+  }, [isChatShown]);
 
   // Over a piece of reading the launcher would cover the ends of lines; the
   // page's own closing offers Vex once the text is past.
@@ -65,17 +80,20 @@ const PageLayout = () => {
       {/* The footer keeps clear of the floating launcher. */}
       <SiteFooter className="pb-24 sm:pb-8" />
 
-      <ChatWidget
-        isOpen={isOpen}
-        onClose={closeVex}
-        initialQuestion={pendingQuestion}
-        onInitialQuestionSent={consumeQuestion}
-      />
-      {!isOpen && (
+      {ChatWidget && (
+        <ChatWidget
+          isOpen={isOpen}
+          onClose={closeVex}
+          initialQuestion={pendingQuestion}
+          onInitialQuestionSent={consumeQuestion}
+        />
+      )}
+      {!isChatShown && (
         <ChatLauncher
           ref={launcherRef}
           label={t.common.chatWithVex}
           onClick={() => askVex()}
+          busy={isOpen}
           aside={launcherAside}
         />
       )}

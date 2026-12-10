@@ -7,6 +7,7 @@ import { createQueryClient } from "@/lib/queries";
 import { readSnapshot } from "@/lib/snapshot";
 import { startAfter } from "@/lib/startAfter";
 import { preparePage } from "@/pages/routes";
+import { loadCopy } from "@/utils/translations";
 
 import App, { AppRoutes } from "./App.tsx";
 
@@ -27,21 +28,26 @@ const app = (
 
 // Every page's HTML holds the page the build rendered (scripts/prerender.mjs),
 // which the app takes over once it has what that render had: the page's
-// chunk, a workshop piece's text, and the API's lists as the build had them,
-// which the page carries in its HTML. Rendered with anything else, it would
-// differ, and React would throw the page away and draw it again. 404.html's
-// root is empty, as no page was rendered for an address that does not exist.
+// chunk, its language's copy, a workshop piece's text, and the API's lists
+// as the build had them, which the page carries in its HTML. Rendered with
+// anything else, it would differ, and React would throw the page away and
+// draw it again. 404.html's root is empty, as no page was rendered for an
+// address that does not exist; it is drawn once its language's copy is in.
 // Preparing can fail (a deploy between the HTML and its chunks); the page is
-// taken over all the same.
+// taken over all the same, unless its copy is what failed (see startAfter).
 if (root.hasChildNodes()) {
   const page = stripLanguage(window.location.pathname);
-  void startAfter(preparePage(page, language, queryClient, readSnapshot(document)), () =>
+  const prepared = preparePage(page, language, queryClient, readSnapshot(document));
+  void startAfter(loadCopy(language), prepared, () =>
     hydrateRoot(root, app, {
       // A mismatch is a bug in the render, not something to recover from quietly.
       onRecoverableError: (error) => console.error("Hydration:", error),
     }),
   );
 } else {
-  renderAfresh();
-  createRoot(root).render(app);
+  const copy = loadCopy(language);
+  void startAfter(copy, copy, () => {
+    renderAfresh();
+    createRoot(root).render(app);
+  });
 }

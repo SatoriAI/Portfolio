@@ -7,6 +7,7 @@ import type { Language } from "@/lib/locale";
 import { prefetchArticleText, seedLists } from "@/lib/queries";
 import { type ListName, pickLists, type Snapshot } from "@/lib/snapshot";
 import { articlesFor } from "@/lib/workshop";
+import { copyModule, loadCopy } from "@/utils/translations";
 
 import Index from "./Index";
 
@@ -47,8 +48,11 @@ export const NotFound = chunk("./NotFound.tsx");
 
 /**
  * The pages by path, written once, without a language: the router's
- * basename carries `/pl`. The landing page ships in the main chunk so first
- * paint never waits on a second request; the others load when navigated to.
+ * basename carries `/pl`. The landing page ships in the main chunk; the
+ * others load when navigated to. As a chunk of its own, home saved the other
+ * pages 35 kB gzip but cost the landing page its LCP: 2.46 s against 3.24 s
+ * in Lighthouse's mobile run, waiting on two dozen small chunks before the
+ * hero could show.
  * `lists` are the backend's lists the page reads (lib/queries.ts), which its
  * HTML is rendered with and carries; a list left out would only be fetched
  * in the browser, and the page would show it loading on both sides.
@@ -73,13 +77,13 @@ export const PAGES: readonly {
 
 /**
  * What the page at `path` (the router's, without the language prefix)
- * needs before it can render in full, put into `queryClient`: its chunk, a
- * workshop piece's text, and its lists from `snapshot` (the build's whole
- * one, or the part of it the page's HTML carries). Both entries await it,
- * so the build writes the whole page and the browser takes over the same
- * page at once. Answers the source modules it loaded beyond the main chunk,
- * for the build to link from the page's HTML, and the lists it seeded, for
- * the build to write into it.
+ * needs before it can render in full, put into `queryClient`: its chunk,
+ * its language's copy, a workshop piece's text, and its lists from
+ * `snapshot` (the build's whole one, or the part of it the page's HTML
+ * carries). Both entries await it, so the build writes the whole page and
+ * the browser takes over the same page at once. Answers the source modules
+ * it loaded beyond the main chunk, for the build to link from the page's
+ * HTML, and the lists it seeded, for the build to write into it.
  */
 export const preparePage = async (
   path: string,
@@ -99,8 +103,12 @@ export const preparePage = async (
   const piece = slug
     ? articlesFor(workshopArticles, language, { drafts: showDrafts }).find((p) => p.slug === slug)
     : undefined;
-  await Promise.all([Page.preload?.(), piece && prefetchArticleText(queryClient, piece)]);
-  const modules = [Page.module, piece && articleModule(piece)].filter(
+  await Promise.all([
+    Page.preload?.(),
+    loadCopy(language),
+    piece && prefetchArticleText(queryClient, piece),
+  ]);
+  const modules = [Page.module, copyModule(language), piece && articleModule(piece)].filter(
     (module) => module !== undefined,
   );
   return { modules, lists };

@@ -2,7 +2,6 @@ import { endpoints } from "../config/endpoints";
 
 import { apiClient } from "./apiClient";
 import type { SkillCategory } from "./skillGroups";
-import { type SkillIcon, skillIcon } from "./skillIcon";
 import { typeset } from "./typography";
 
 export type ApiSkill = {
@@ -31,7 +30,9 @@ export type ApiSkill = {
 export type UiSkill = {
   /** The backend's id: stable across languages, unlike the name. */
   id: number;
-  icon: SkillIcon;
+  /** The backend's Icons choice, which lib/skillIcon draws where the skill is
+   *  shown: its marks load with the page, not with every page's lists. */
+  icon: string;
   name: string;
   since: number | null;
   sinceLaunch: boolean;
@@ -46,7 +47,7 @@ export function mapApiSkillToUi(skill: ApiSkill, language: string): UiSkill {
   const localized = skill.translations?.[lang] || skill.translations?.["en"] || {};
   return {
     id: skill.id,
-    icon: skillIcon(skill.icon),
+    icon: skill.icon,
     name: localized.name || "",
     since: skill.since ?? null,
     sinceLaunch: skill.since_launch ?? false,

@@ -33,6 +33,8 @@ const vite = await createServer({
 });
 const { workshopArticles } = await vite.ssrLoadModule("/src/content/workshop/index.ts");
 const { shareCardPath, shareCards } = await vite.ssrLoadModule("/src/lib/shareCards.ts");
+const { loadCopy } = await vite.ssrLoadModule("/src/utils/translations.ts");
+await Promise.all(["en", "pl"].map(loadCopy));
 const cards = shareCards(workshopArticles);
 await vite.close();
 

@@ -6,7 +6,7 @@ import MessageActions from "@/components/chat/MessageActions";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { toast as notify } from "@/components/ui/sonner";
+import { toast as notify, Toaster } from "@/components/ui/sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { EMAIL } from "@/config/contact";
 import { endpoints } from "@/config/endpoints";
@@ -522,244 +522,255 @@ const ChatWidget = ({
     </Button>
   );
 
+  // The toaster comes with the widget, the only thing that toasts, so sonner
+  // stays out of the chunk every page loads; the widget stays mounted once
+  // loaded, so a toast outlives the panel closing.
   return (
-    <Sheet
-      open={isOpen}
-      modal={false}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <SheetContent
-        side="right"
-        // Below sm the panel covers the page, so the page behind it holds
-        // still rather than scrolling under the reader's finger.
-        lockScroll={!wideScreen}
-        closeLabel={t.common.close}
-        // A side panel: the page behind stays readable and clickable, and a
-        // click outside must not dismiss a conversation in progress.
-        onInteractOutside={(event) => event.preventDefault()}
-        // While a reply streams, Escape stops it, keeping what has arrived; a
-        // second Escape closes the chat as always. Closing first would throw
-        // the reply away (the server keeps no unfinished answer).
-        onEscapeKeyDown={(event) => {
-          if (!isStreaming) return;
-          event.preventDefault();
-          handleStop();
+    <>
+      <Toaster />
+      <Sheet
+        open={isOpen}
+        modal={false}
+        onOpenChange={(open) => {
+          if (!open) onClose();
         }}
-        className="flex w-full flex-col gap-0 border-l border-border p-0 sm:w-[440px] sm:max-w-none lg:w-[520px]"
       >
-        <header className="flex items-center justify-between border-b border-border py-3 pl-5 pr-14">
-          <SheetTitle className="flex items-center gap-3 text-lg font-semibold">
-            <BrandSymbol size={26} className="text-iris" />
-            Vex
-          </SheetTitle>
-          <Button onClick={handleClearChat} variant="ghost" size="sm" aria-label={t.chat.clear}>
-            <Trash2 />
-            {t.chat.clear}
-          </Button>
-        </header>
+        <SheetContent
+          side="right"
+          // Below sm the panel covers the page, so the page behind it holds
+          // still rather than scrolling under the reader's finger.
+          lockScroll={!wideScreen}
+          closeLabel={t.common.close}
+          // A side panel: the page behind stays readable and clickable, and a
+          // click outside must not dismiss a conversation in progress.
+          onInteractOutside={(event) => event.preventDefault()}
+          // While a reply streams, Escape stops it, keeping what has arrived; a
+          // second Escape closes the chat as always. Closing first would throw
+          // the reply away (the server keeps no unfinished answer).
+          onEscapeKeyDown={(event) => {
+            if (!isStreaming) return;
+            event.preventDefault();
+            handleStop();
+          }}
+          className="flex w-full flex-col gap-0 border-l border-border p-0 sm:w-[440px] sm:max-w-none lg:w-[520px]"
+        >
+          <header className="flex items-center justify-between border-b border-border py-3 pl-5 pr-14">
+            <SheetTitle className="flex items-center gap-3 text-lg font-semibold">
+              <BrandSymbol size={26} className="text-iris" />
+              Vex
+            </SheetTitle>
+            <Button onClick={handleClearChat} variant="ghost" size="sm" aria-label={t.chat.clear}>
+              <Trash2 />
+              {t.chat.clear}
+            </Button>
+          </header>
 
-        <div className="flex min-h-0 flex-1 flex-col">
-          <ScrollArea className="flex-1 p-4">
-            {showEmptyState ? emptyState : aiNotice(false)}
-            {/* The conversation is a log, but a silent one: streamed in word
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ScrollArea className="flex-1 p-4">
+              {showEmptyState ? emptyState : aiNotice(false)}
+              {/* The conversation is a log, but a silent one: streamed in word
                 by word, it would be read out word by word. A finished reply is
                 read once by the status region below; a failure by its alert. */}
-            <div role="log" aria-live="off" aria-label={t.chat.conversation} className="space-y-4">
-              {messages.map((message) => {
-                const bubble = (
-                  <div
-                    className={`prose prose-sm rounded-xl px-4 prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
-                      message.isUser
-                        ? "prose-invert max-w-[85%] bg-chosen py-2 text-chosen-foreground"
-                        : message.error
-                          ? "border border-destructive/40 bg-blush py-2 text-foreground"
-                          : "border border-border bg-lavender/40 py-2 text-foreground"
-                    }`}
-                  >
-                    {message.isUser ? (
-                      <p className="not-prose m-0 whitespace-pre-wrap break-words text-sm leading-6">
-                        {message.text}
-                      </p>
-                    ) : message.noAnswer ? (
-                      <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
-                        {t.chat.noAnswer}
-                      </p>
-                    ) : message.error ? (
-                      <p
-                        role="alert"
-                        className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
-                      >
-                        <AlertCircle
-                          className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
-                          <ContactFallback sentence={t.chat.errorFallback} />
-                        </span>
-                      </p>
-                    ) : message.stopped && !message.text ? (
-                      <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
-                        {t.chat.stopped}
-                      </p>
-                    ) : (
-                      <>
-                        <MarkdownBoundary
-                          fallback={
-                            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                              {message.text}
-                            </p>
-                          }
-                          resetKey={`${message.id}:${message.text.length}`}
+              <div
+                role="log"
+                aria-live="off"
+                aria-label={t.chat.conversation}
+                className="space-y-4"
+              >
+                {messages.map((message) => {
+                  const bubble = (
+                    <div
+                      className={`prose prose-sm rounded-xl px-4 prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
+                        message.isUser
+                          ? "prose-invert max-w-[85%] bg-chosen py-2 text-chosen-foreground"
+                          : message.error
+                            ? "border border-destructive/40 bg-blush py-2 text-foreground"
+                            : "border border-border bg-lavender/40 py-2 text-foreground"
+                      }`}
+                    >
+                      {message.isUser ? (
+                        <p className="not-prose m-0 whitespace-pre-wrap break-words text-sm leading-6">
+                          {message.text}
+                        </p>
+                      ) : message.noAnswer ? (
+                        <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
+                          {t.chat.noAnswer}
+                        </p>
+                      ) : message.error ? (
+                        <p
+                          role="alert"
+                          className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
                         >
-                          <Suspense
+                          <AlertCircle
+                            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
+                            <ContactFallback sentence={t.chat.errorFallback} />
+                          </span>
+                        </p>
+                      ) : message.stopped && !message.text ? (
+                        <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
+                          {t.chat.stopped}
+                        </p>
+                      ) : (
+                        <>
+                          <MarkdownBoundary
                             fallback={
                               <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                                 {message.text}
                               </p>
                             }
+                            resetKey={`${message.id}:${message.text.length}`}
                           >
-                            <MarkdownMessage
-                              text={message.text}
-                              streaming={message.id === chat.replyId}
-                            />
-                          </Suspense>
-                        </MarkdownBoundary>
-                        {(message.stopped || message.truncated) && (
-                          <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
-                            {message.stopped ? t.chat.stopped : t.chat.truncated}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
+                            <Suspense
+                              fallback={
+                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                                  {message.text}
+                                </p>
+                              }
+                            >
+                              <MarkdownMessage
+                                text={message.text}
+                                streaming={message.id === chat.replyId}
+                              />
+                            </Suspense>
+                          </MarkdownBoundary>
+                          {(message.stopped || message.truncated) && (
+                            <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
+                              {message.stopped ? t.chat.stopped : t.chat.truncated}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
 
-                return message.isUser ? (
-                  <div key={message.id} className="flex justify-end gap-3">
-                    {bubble}
-                    <div
-                      aria-hidden="true"
-                      className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
-                    >
-                      <User className="h-4 w-4" />
-                    </div>
-                  </div>
-                ) : (
-                  <div key={message.id} className="group/message flex justify-start gap-3">
-                    <div
-                      aria-hidden="true"
-                      className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
-                    >
-                      <Bot className="h-4 w-4" />
-                    </div>
-                    <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                  return message.isUser ? (
+                    <div key={message.id} className="flex justify-end gap-3">
                       {bubble}
-                      <MessageActions
-                        message={message}
-                        finished={
-                          message.id !== chat.replyId &&
-                          !message.error &&
-                          !message.noAnswer &&
-                          !message.stopped &&
-                          !message.incomplete
-                        }
-                        canRetry={
-                          retryQuestion !== null && message === messages[messages.length - 1]
-                        }
-                        onRetry={handleRetry}
-                        canContinue={message === continuable}
-                        onContinue={handleContinue}
-                        onCopy={handleCopy}
-                        onRate={(value) => handleRate(message, value)}
-                        labels={t.chat}
-                      />
+                      <div
+                        aria-hidden="true"
+                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
+                      >
+                        <User className="h-4 w-4" />
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={message.id} className="group/message flex justify-start gap-3">
+                      <div
+                        aria-hidden="true"
+                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
+                      >
+                        <Bot className="h-4 w-4" />
+                      </div>
+                      <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                        {bubble}
+                        <MessageActions
+                          message={message}
+                          finished={
+                            message.id !== chat.replyId &&
+                            !message.error &&
+                            !message.noAnswer &&
+                            !message.stopped &&
+                            !message.incomplete
+                          }
+                          canRetry={
+                            retryQuestion !== null && message === messages[messages.length - 1]
+                          }
+                          onRetry={handleRetry}
+                          canContinue={message === continuable}
+                          onContinue={handleContinue}
+                          onCopy={handleCopy}
+                          onRate={(value) => handleRate(message, value)}
+                          labels={t.chat}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {isLoading && (
+                <div className="mt-4 flex gap-3" role="status" aria-label={t.chat.typing}>
+                  <div
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-iris text-primary-foreground"
+                  >
+                    <Bot className="h-4 w-4" />
+                  </div>
+                  <div className="rounded-xl border border-border bg-lavender/40 px-4 py-3">
+                    <div className="flex gap-1.5">
+                      <div className="h-2 w-2 animate-pulse rounded-full bg-iris motion-reduce:animate-none"></div>
+                      <div className="h-2 w-2 animate-pulse rounded-full bg-iris delay-100 motion-reduce:animate-none"></div>
+                      <div className="h-2 w-2 animate-pulse rounded-full bg-iris delay-200 motion-reduce:animate-none"></div>
                     </div>
                   </div>
-                );
-              })}
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </ScrollArea>
+            <div role="status" className="sr-only">
+              {announcement}
             </div>
-            {isLoading && (
-              <div className="mt-4 flex gap-3" role="status" aria-label={t.chat.typing}>
-                <div
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-iris text-primary-foreground"
-                >
-                  <Bot className="h-4 w-4" />
-                </div>
-                <div className="rounded-xl border border-border bg-lavender/40 px-4 py-3">
-                  <div className="flex gap-1.5">
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-iris motion-reduce:animate-none"></div>
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-iris delay-100 motion-reduce:animate-none"></div>
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-iris delay-200 motion-reduce:animate-none"></div>
-                  </div>
-                </div>
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </ScrollArea>
-          <div role="status" className="sr-only">
-            {announcement}
-          </div>
-          <div role="status" className="sr-only">
-            {notice}
-          </div>
+            <div role="status" className="sr-only">
+              {notice}
+            </div>
 
-          <div className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            {/* One layout at any length: the text grows upward and the
+            <div className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              {/* One layout at any length: the text grows upward and the
                 button keeps its corner, so nothing jumps at the second line.
                 Focus is the field's own 2px iris edge; the caret marks it. */}
-            <div className="flex flex-wrap items-end gap-1 rounded-card border border-control-border bg-card p-[5px] transition-colors duration-200 focus-within:border-iris focus-within:ring-1 focus-within:ring-inset focus-within:ring-iris">
-              <Textarea
-                ref={textareaRef}
-                value={inputValue}
-                onChange={(e) => {
-                  setInputValue(e.target.value);
-                  if (e.target.value.length < VEX_QUESTION_MAX_LENGTH) setPasteCut(false);
-                }}
-                onPaste={(e) => {
-                  // maxLength cuts a long paste without a word; this says so.
-                  const el = e.currentTarget;
-                  const kept = el.value.length - (el.selectionEnd - el.selectionStart);
-                  const pasted = e.clipboardData.getData("text").length;
-                  if (kept + pasted > VEX_QUESTION_MAX_LENGTH) setPasteCut(true);
-                }}
-                onKeyDown={handleKeyPress}
-                aria-describedby={showLength ? lengthId : undefined}
-                placeholder={t.chat.inputPlaceholder}
-                aria-label={t.chat.inputLabel}
-                maxLength={VEX_QUESTION_MAX_LENGTH}
-                rows={1}
-                // Square corners: a rounded field clips the caret at its left edge.
-                className="max-h-40 min-w-0 flex-1 resize-none break-words rounded-none border-0 bg-transparent py-2.5 pl-[11px] pr-1 leading-6 text-foreground shadow-none outline-none ring-0 ring-offset-0 [overflow-wrap:anywhere] placeholder:text-muted-foreground focus:shadow-none focus:outline-none focus:placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
-                // Read-only rather than disabled while a reply streams: a
-                // disabled field drops the focus to the page.
-                readOnly={isStreaming}
-                aria-disabled={isStreaming}
-                style={{ height: "auto" }}
-                onInput={(e) => {
-                  const el = e.currentTarget;
-                  el.style.height = "auto";
-                  el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-                }}
-              />
-              {sendButton}
-              {showLength && (
-                <p
-                  id={lengthId}
-                  className="order-last basis-full px-[11px] pb-1 font-mono text-meta text-muted-foreground"
-                >
-                  {pasteCut && `${t.chat.pasteCut} · `}
-                  {inputValue.length}/{VEX_QUESTION_MAX_LENGTH}
-                </p>
-              )}
+              <div className="flex flex-wrap items-end gap-1 rounded-card border border-control-border bg-card p-[5px] transition-colors duration-200 focus-within:border-iris focus-within:ring-1 focus-within:ring-inset focus-within:ring-iris">
+                <Textarea
+                  ref={textareaRef}
+                  value={inputValue}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    if (e.target.value.length < VEX_QUESTION_MAX_LENGTH) setPasteCut(false);
+                  }}
+                  onPaste={(e) => {
+                    // maxLength cuts a long paste without a word; this says so.
+                    const el = e.currentTarget;
+                    const kept = el.value.length - (el.selectionEnd - el.selectionStart);
+                    const pasted = e.clipboardData.getData("text").length;
+                    if (kept + pasted > VEX_QUESTION_MAX_LENGTH) setPasteCut(true);
+                  }}
+                  onKeyDown={handleKeyPress}
+                  aria-describedby={showLength ? lengthId : undefined}
+                  placeholder={t.chat.inputPlaceholder}
+                  aria-label={t.chat.inputLabel}
+                  maxLength={VEX_QUESTION_MAX_LENGTH}
+                  rows={1}
+                  // Square corners: a rounded field clips the caret at its left edge.
+                  className="max-h-40 min-w-0 flex-1 resize-none break-words rounded-none border-0 bg-transparent py-2.5 pl-[11px] pr-1 leading-6 text-foreground shadow-none outline-none ring-0 ring-offset-0 [overflow-wrap:anywhere] placeholder:text-muted-foreground focus:shadow-none focus:outline-none focus:placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+                  // Read-only rather than disabled while a reply streams: a
+                  // disabled field drops the focus to the page.
+                  readOnly={isStreaming}
+                  aria-disabled={isStreaming}
+                  style={{ height: "auto" }}
+                  onInput={(e) => {
+                    const el = e.currentTarget;
+                    el.style.height = "auto";
+                    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+                  }}
+                />
+                {sendButton}
+                {showLength && (
+                  <p
+                    id={lengthId}
+                    className="order-last basis-full px-[11px] pb-1 font-mono text-meta text-muted-foreground"
+                  >
+                    {pasteCut && `${t.chat.pasteCut} · `}
+                    {inputValue.length}/{VEX_QUESTION_MAX_LENGTH}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </SheetContent>
-    </Sheet>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 };
 

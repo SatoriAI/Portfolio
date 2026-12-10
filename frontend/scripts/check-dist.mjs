@@ -17,6 +17,7 @@
 import { access, readdir, readFile } from "fs/promises";
 import path from "path";
 import { pathToFileURL } from "url";
+import { gzipSync } from "zlib";
 
 const dist = process.argv[2] ?? "dist";
 const exists = (file) =>
@@ -27,7 +28,9 @@ const exists = (file) =>
 const DATA_SCRIPTS = new Set(["application/json", "application/ld+json"]);
 const HREFLANGS = ["en", "pl", "x-default"];
 const FEEDS = { en: "workshop/feed.xml", pl: "pl/workshop/feed.xml" };
-const { notFoundHead } = await import(pathToFileURL(path.resolve("dist-ssr/entry-server.js")).href);
+const { firstVisitScripts, notFoundHead, scriptBudgetProblem } = await import(
+  pathToFileURL(path.resolve("dist-ssr/entry-server.js")).href
+);
 
 const files = (await readdir(dist, { recursive: true }))
   .filter((name) => name.endsWith(".html"))
@@ -117,6 +120,31 @@ for (const file of files) {
     if (/(^|\/)workshop\/[^/]+\/index\.html$/.test(file) && !types.includes("BlogPosting"))
       fail("a piece without its BlogPosting");
   }
+}
+
+// The JavaScript a first visit to a page has to fetch before the page works
+// (its scripts and modulepreloads: the main chunk and its route's chunks), in
+// bytes gzipped, as production sends it and as a phone waits for it. One
+// figure for every page, set from the heaviest once the chat and each
+// language's copy left the main chunk (a Polish workshop piece, 235 kB) with
+// 15 kB of room for a longer piece's text, so the build fails when a change
+// makes every page heavier, or one piece far longer than any yet. Raising it is a decision about every
+// visitor's first load, not a fix for a failing build: lower it as the
+// chunks shrink, and raise it only on purpose.
+const SCRIPT_BUDGET = 250_000;
+const gzipped = new Map();
+for (const file of files) {
+  const scripts = [];
+  for (const script of firstVisitScripts(await readFile(path.join(dist, file), "utf8"))) {
+    if (!gzipped.has(script)) {
+      const source = await readFile(path.join(dist, script)).catch(() => null);
+      // A file the build lacks is reported above, as a link it lacks.
+      gzipped.set(script, source && gzipSync(source).length);
+    }
+    if (gzipped.get(script) !== null) scripts.push({ file: script, bytes: gzipped.get(script) });
+  }
+  const problem = scriptBudgetProblem(scripts, SCRIPT_BUDGET);
+  if (problem) problems.push(`${file}: ${problem}`);
 }
 
 // Every address the sitemap lists has its file, and so does 404.html. A file

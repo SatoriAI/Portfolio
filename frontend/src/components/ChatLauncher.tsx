@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
-import { MessageSquare } from "lucide-react";
+import { LoaderCircle, MessageSquare } from "lucide-react";
 
+import { preloadChatWidget } from "@/components/chat/loadChatWidget";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -9,23 +10,28 @@ type ChatLauncherProps = {
   onClick: () => void;
   /** Stands aside (faded out, out of the tab order) while text needs the room. */
   aside?: boolean;
+  /** Asked to open while the chat's chunk is still on its way. */
+  busy?: boolean;
 };
 
-// Warm the Markdown renderer chunk while the visitor is still deciding to open
-// the chat, so the first answer never waits on a download.
-const preloadMarkdown = () => {
+// Warm the widget's chunk and the Markdown renderer's while the visitor is
+// still deciding to open the chat, so neither the panel nor the first answer
+// waits on a download. A finger's touch is a pointerenter too, ahead of the tap.
+const preloadChat = () => {
+  void preloadChatWidget();
   void import("@/components/chat/MarkdownMessage");
 };
 
 /** Floating button that opens the Vex chat; sits above the safe area on phones. */
 const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
-  ({ label, onClick, aside = false }, ref) => (
+  ({ label, onClick, aside = false, busy = false }, ref) => (
     <Button
       ref={ref}
       onClick={onClick}
-      onMouseEnter={preloadMarkdown}
-      onFocus={preloadMarkdown}
+      onPointerEnter={preloadChat}
+      onFocus={preloadChat}
       aria-label={label}
+      aria-busy={busy}
       className={cn(
         "fixed right-6 z-40 h-14 w-14 rounded-xl shadow-float-edged transition-[transform,opacity,visibility,background-color,color,box-shadow] duration-200 ease-brand motion-reduce:transform-none",
         // Navy in light; in dark quiet at rest (index.css). It lights only
@@ -40,7 +46,11 @@ const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
       )}
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 1.5rem)" }}
     >
-      <MessageSquare className="!size-6" />
+      {busy ? (
+        <LoaderCircle className="!size-6 animate-spin motion-reduce:animate-none" />
+      ) : (
+        <MessageSquare className="!size-6" />
+      )}
     </Button>
   ),
 );
