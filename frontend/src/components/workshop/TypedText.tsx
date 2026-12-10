@@ -12,14 +12,45 @@ const MAX_MS = 1200;
 /**
  * A line that types itself out, letter by letter, the first time it is well
  * in view, with an iris cursor that goes when it is done. It plays once and
- * never loops. The whole text is laid out from the start, transparent, so the
- * line takes its final shape at once and nothing below it moves as it types;
- * it is also what assistive technology reads. Under reduced motion the text
- * is simply there.
+ * never loops. The line is laid out once, whole, from the start: the letters
+ * not yet typed are there but transparent, so it has its final line breaks
+ * from the first frame and nothing in it or below it moves as it types. The
+ * cursor takes no room in the line, so it cannot move a break either. A
+ * second, typed copy laid over the first would wrap on its own (in a box as
+ * wide as an inline's fragments, not the heading) and could take a line more
+ * than the finished title. Assistive technology reads the whole text, once.
+ * Under reduced motion the text is simply there.
  *
  * Whatever comes after the line (an arrow) is kept with its last word, so it
  * never wraps onto a line of its own, while typing or after.
  */
+/**
+ * A run of the line with its first `typed` letters shown and the rest kept in
+ * place, transparent; the cursor stands at the boundary while it falls in
+ * this run.
+ */
+const Typed = ({ text, typed }: { text: string; typed: number }) => {
+  const at = Math.max(0, Math.min(typed, text.length));
+  const cursorHere = typed >= 0 && typed < text.length;
+  return (
+    <>
+      {text.slice(0, at)}
+      {cursorHere && <Cursor />}
+      <span className="text-transparent">{text.slice(at)}</span>
+    </>
+  );
+};
+
+/**
+ * The iris cursor, drawn from an empty inline: it has no width and offers no
+ * break, so the line wraps exactly as it will once the cursor is gone.
+ */
+const Cursor = () => (
+  <span className="relative">
+    <span className="absolute left-0.5 top-1/2 h-[0.9em] w-0.5 -translate-y-1/2 bg-iris" />
+  </span>
+);
+
 const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
   const line = useRef<HTMLSpanElement>(null);
@@ -41,15 +72,15 @@ const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
 
   const whole = <KeepWithLastWord text={text}>{after}</KeepWithLastWord>;
   if (done) return whole;
-  const at = splitLastWord(text)[0].length;
+  const [head, last] = splitLastWord(text);
   return (
-    <span ref={line} className="relative">
-      <span className="text-transparent">{whole}</span>
-      <span aria-hidden="true" className="absolute inset-0">
-        {text.slice(0, Math.min(typed, at))}
+    <span ref={line}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        <Typed text={head} typed={typed} />
         <span className="whitespace-nowrap">
-          {typed > at ? text.slice(at, typed) : ""}
-          <span className="ml-0.5 inline-block h-[0.9em] w-0.5 translate-y-[0.1em] bg-iris" />
+          <Typed text={last} typed={typed - head.length} />
+          {after}
         </span>
       </span>
     </span>
