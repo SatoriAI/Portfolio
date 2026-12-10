@@ -76,7 +76,7 @@ Jedno repozytorium, dwie części. Każda ma własne narzędzia, Dockerfile i ko
 
 **Frontend** (React 18, TypeScript, Vite, Tailwind, shadcn/ui, Vitest):
 
-- Trasy: `/`, `/experience`, `/research` (stary adres `/academic` przekierowuje), `/education`, `/workshop`, `/workshop/:slug`. Wszystkie poza stroną główną ładują się leniwie.
+- Trasy: `/`, `/experience`, `/research` (stary adres `/academic` przekierowuje), `/education`, `/workshop` (od dziewiątego tekstu jego kolejne strony pod `/workshop/page/:n`), `/workshop/:slug`. Wszystkie poza stroną główną ładują się leniwie.
 - Widżet czatu przy każdym renderowaniu domyka blok kodu, którego strumień jeszcze nie zamknął, 30 sekund ciszy traktuje jako awarię, a po zamknięciu czatu przerywa żądanie.
 - Teksty z warsztatu to pliki Markdown wczytywane przy budowaniu. Szkice (`*.draft.md`) czyta tylko serwer deweloperski.
 - Ilustracje do badań mają czystą matematykę wydzieloną do modułów z testami. Motyw HeatField to suma jąder ciepła liczona na canvasie. Reaguje na kursor i zatrzymuje się przy `prefers-reduced-motion`.

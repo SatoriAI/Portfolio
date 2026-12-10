@@ -266,6 +266,17 @@ const en = {
       en: "This piece is in English only for now.",
     },
     empty: "No pieces yet.",
+    /** Under the index once it runs to more than one page; `{n}` and `{total}` are replaced. */
+    pager: {
+      label: "Pages of pieces",
+      newer: "Newer",
+      older: "Older",
+      position: "Page {n} of {total}",
+      /** The page in a breadcrumb trail. */
+      page: "Page {n}",
+      /** The browser's title for every page but the first. */
+      title: "In the workshop, page {n} · Dawid Hanrahan",
+    },
     copy: "Copy",
     copied: "Copied",
     footnotes: "Footnotes",

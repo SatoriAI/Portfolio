@@ -179,6 +179,26 @@ describe("pageMeta", () => {
     ]);
   });
 
+  it("titles each of the workshop's later pages apart, under the index's description", () => {
+    const many = Array.from({ length: 9 }, (_, i) => piece(`p${i}`, "en", `P${i}`));
+    const second = pageMeta("/workshop/page/2", "pl", many);
+    expect(second.title).toBe(translations.pl.workshop.pager.title.replace("{n}", "2"));
+    expect(second.description).toBe(translations.pl.meta.workshop.description);
+    expect(second.canonical).toBe(`${SITE}/pl/workshop/page/2`);
+    expect(second.alternates.map((a) => a.href)).toContain(`${SITE}/workshop/page/2`);
+    expect(second.breadcrumbs.map((crumb) => crumb.name)).toEqual([
+      translations.pl.nav.home,
+      translations.pl.nav.workshop,
+      translations.pl.workshop.pager.page.replace("{n}", "2"),
+    ]);
+  });
+
+  it("finds no workshop page past the last, nor a first page at a second address", () => {
+    for (const path of ["/workshop/page/2", "/workshop/page/1", "/workshop/page/x"]) {
+      expect(pageMeta(path, "en", pieces).canonical).toBeNull();
+    }
+  });
+
   it("gives home and an unknown address no trail", () => {
     expect(pageMeta("/", "en", pieces).breadcrumbs).toEqual([]);
     expect(pageMeta("/nope", "en", pieces).breadcrumbs).toEqual([]);

@@ -62,6 +62,15 @@ describe("the site's addresses", () => {
     expect(paths).toEqual(["/", "/experience", "/workshop", "/workshop/clock", "/workshop/heat"]);
   });
 
+  it("add the workshop index's later pages once the pieces fill more than one", () => {
+    const slugs = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
+    const later = (n: number) =>
+      sitePaths(["/workshop"], slugs(n)).filter((path) => path.startsWith("/workshop/page/"));
+    expect(later(8)).toEqual([]);
+    expect(later(9)).toEqual(["/workshop/page/2"]);
+    expect(later(17)).toEqual(["/workshop/page/2", "/workshop/page/3"]);
+  });
+
   it("are each in both languages, each in a file of its own", () => {
     const addresses = pageAddresses(["/", "/experience"]).map(({ address }) => address);
     expect(addresses).toEqual(["/", "/experience", "/pl", "/pl/experience"]);
@@ -126,8 +135,9 @@ describe("the site's addresses", () => {
     );
     // A route with a parameter must be listed here, with how its addresses
     // reach the server: /workshop/:slug from the published pieces,
-    // /research/:thread from the research threads (lib/researchThreads.ts).
-    const parameterRoutes = ["/workshop/:slug", "/research/:thread"];
+    // /research/:thread from the research threads (lib/researchThreads.ts),
+    // /workshop/page/:page from how many pages the published pieces fill.
+    const parameterRoutes = ["/workshop/:slug", "/workshop/page/:page", "/research/:thread"];
     for (const { path } of PAGES) {
       expect(path.includes(":") ? parameterRoutes : known).toContain(path);
     }

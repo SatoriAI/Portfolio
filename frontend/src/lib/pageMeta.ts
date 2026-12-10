@@ -5,7 +5,8 @@ import { DEFAULT_LANGUAGE, type Language, LANGUAGES, localizedPath } from "./loc
 import { findThread, threadCopy } from "./researchThreads";
 import { pieceCard, type ShareCard, shareCardPath, threadCard } from "./shareCards";
 import { absoluteUrl, canonicalPath, SITE_URL } from "./siteMap";
-import { type ArticleHeader, articlesFor } from "./workshop";
+import { fillTemplate } from "./text";
+import { type ArticleHeader, articlesFor, pageCount, parsePageNumber } from "./workshop";
 
 /** The head of one page in one language: what the app sets, and what the build writes. */
 export type PageHead = {
@@ -108,6 +109,31 @@ export const pageMeta = (
       ...siteImage(language),
       article: null,
       breadcrumbs: page === "/" ? [] : trail(language, page),
+    };
+  }
+
+  // One of the workshop index's later pages: the index's description, its own
+  // title and address, so no two pages share either.
+  const later = /^\/workshop\/page\/([^/]+)$/.exec(page)?.[1];
+  const number = parsePageNumber(
+    later,
+    pageCount(articlesFor(pieces, language, { drafts }).length),
+  );
+  if (number && number > 1) {
+    const pager = translations[language].workshop.pager;
+    const canonical = urlIn(language, page);
+    return {
+      language,
+      title: fillTemplate(pager.title, { n: number }),
+      description: meta.workshop.description,
+      canonical,
+      alternates: everyLanguage(page),
+      ...siteImage(language),
+      article: null,
+      breadcrumbs: trail(language, "/workshop", {
+        name: fillTemplate(pager.page, { n: number }),
+        href: canonical,
+      }),
     };
   }
 
