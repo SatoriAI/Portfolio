@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   articlesFor,
   formatDate,
+  fromIndexPage,
   indexPageFor,
+  indexPageFrom,
   pageCount,
   pageOf,
   parseArticle,
@@ -140,12 +142,26 @@ describe("paging the index", () => {
     expect(workshopPagePath(3)).toBe("/workshop/page/3");
   });
 
-  it("sends the first page's second address to its own, and finds no page past the last", () => {
-    expect(indexPageFor(undefined, 1)).toEqual({ page: 1 });
-    expect(indexPageFor("2", 3)).toEqual({ page: 2 });
-    expect(indexPageFor("1", 3)).toEqual({ redirect: "/workshop" });
+  it("finds the index's pages, but no page past the last nor the first under a second name", () => {
+    expect(indexPageFor(undefined, 1)).toBe(1);
+    expect(indexPageFor("2", 3)).toBe(2);
+    expect(indexPageFor("1", 3)).toBeNull();
     expect(indexPageFor("2", 1)).toBeNull();
     expect(indexPageFor("x", 3)).toBeNull();
+  });
+
+  it("leads a piece back to the index page it was opened from", () => {
+    expect(fromIndexPage(1)).toBeUndefined();
+    expect(indexPageFrom(fromIndexPage(3), 3)).toBe(3);
+    expect(indexPageFrom(fromIndexPage(1), 3)).toBe(1);
+  });
+
+  it("falls back to the first page for a state that names no page there still is", () => {
+    for (const state of [null, undefined, {}, "3", { workshopPage: "3" }, { workshopPage: 2.5 }]) {
+      expect(indexPageFrom(state, 3)).toBe(1);
+    }
+    expect(indexPageFrom({ workshopPage: 4 }, 3)).toBe(1);
+    expect(indexPageFrom({ workshopPage: 0 }, 3)).toBe(1);
   });
 
   it("reads only plain page numbers within the pages there are", () => {
