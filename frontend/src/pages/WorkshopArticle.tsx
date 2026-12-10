@@ -55,11 +55,12 @@ const MEASURE = "md:mx-auto md:w-full md:max-w-[640px] lg:mx-0 lg:max-w-none";
 const noSubscription = () => () => {};
 
 /**
- * Where the way back to the index leads: the index page the piece was
+ * Where the link back over the piece leads: the index page the piece was
  * opened from (WorkshopIndex carries it in the location's state), else the
  * first. The build knows no state and writes the first, and the browser
  * hydrates that same link before it moves to the page the reader came from,
- * as a state kept across a reload would otherwise not match the HTML.
+ * as a state kept across a reload would otherwise not match the HTML. The
+ * closing's "all pieces" is a way on, not back, and opens the index's start.
  */
 const useIndexPath = (total: number) => {
   const { state } = useLocation();
@@ -243,7 +244,7 @@ const WorkshopArticle = () => {
         next={
           article.related && relatedName
             ? { lead: w.related, label: relatedName, to: article.related }
-            : { lead: w.related, label: w.all, to: indexPath }
+            : { lead: w.related, label: w.all, to: "/workshop" }
         }
       />
     </>
