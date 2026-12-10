@@ -21,7 +21,7 @@ export const onDemand = <T>(fetchModule: () => Promise<T>) => {
       },
       (error: unknown) => {
         pending = undefined;
-        console.error("Loading the chat failed:", error);
+        console.error("Fetching a module on demand failed:", error);
         return false;
       },
     ));

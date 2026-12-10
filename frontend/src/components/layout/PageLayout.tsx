@@ -30,7 +30,7 @@ const PageLayout = () => {
 
   // The widget is a chunk of its own (see loadChatWidget), mounted once it
   // has arrived. Asked to open before then, the chat opens when it does, with
-  // the question still pending; meanwhile the launcher stays as it was. If the
+  // the question still pending; meanwhile the launcher shows it is busy. If the
   // chunk cannot be fetched the chat closes again, so the launcher is there to
   // try once more.
   const ChatWidget = useChatWidget();
@@ -93,6 +93,7 @@ const PageLayout = () => {
           ref={launcherRef}
           label={t.common.chatWithVex}
           onClick={() => askVex()}
+          busy={isOpen}
           aside={launcherAside}
         />
       )}

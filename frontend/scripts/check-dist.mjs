@@ -126,12 +126,12 @@ for (const file of files) {
 // (its scripts and modulepreloads: the main chunk and its route's chunks), in
 // bytes gzipped, as production sends it and as a phone waits for it. One
 // figure for every page, set from the heaviest once the chat and each
-// language's copy left the main chunk (a workshop piece, 233 kB) with room
-// for a longer piece's text, so the build fails
-// when a change makes any page heavier. Raising it is a decision about every
+// language's copy left the main chunk (a Polish workshop piece, 235 kB) with
+// 15 kB of room for a longer piece's text, so the build fails when a change
+// makes every page heavier, or one piece far longer than any yet. Raising it is a decision about every
 // visitor's first load, not a fix for a failing build: lower it as the
 // chunks shrink, and raise it only on purpose.
-const SCRIPT_BUDGET = 240_000;
+const SCRIPT_BUDGET = 250_000;
 const gzipped = new Map();
 for (const file of files) {
   const scripts = [];

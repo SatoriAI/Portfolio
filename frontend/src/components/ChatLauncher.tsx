@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { MessageSquare } from "lucide-react";
+import { LoaderCircle, MessageSquare } from "lucide-react";
 
 import { preloadChatWidget } from "@/components/chat/loadChatWidget";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ type ChatLauncherProps = {
   onClick: () => void;
   /** Stands aside (faded out, out of the tab order) while text needs the room. */
   aside?: boolean;
+  /** Asked to open while the chat's chunk is still on its way. */
+  busy?: boolean;
 };
 
 // Warm the widget's chunk and the Markdown renderer's while the visitor is
@@ -22,13 +24,14 @@ const preloadChat = () => {
 
 /** Floating button that opens the Vex chat; sits above the safe area on phones. */
 const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
-  ({ label, onClick, aside = false }, ref) => (
+  ({ label, onClick, aside = false, busy = false }, ref) => (
     <Button
       ref={ref}
       onClick={onClick}
       onPointerEnter={preloadChat}
       onFocus={preloadChat}
       aria-label={label}
+      aria-busy={busy}
       className={cn(
         "fixed right-6 z-40 h-14 w-14 rounded-xl shadow-float-edged transition-[transform,opacity,visibility,background-color,color,box-shadow] duration-200 ease-brand motion-reduce:transform-none",
         // Navy in light; in dark quiet at rest (index.css). It lights only
@@ -43,7 +46,11 @@ const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
       )}
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 1.5rem)" }}
     >
-      <MessageSquare className="!size-6" />
+      {busy ? (
+        <LoaderCircle className="!size-6 animate-spin motion-reduce:animate-none" />
+      ) : (
+        <MessageSquare className="!size-6" />
+      )}
     </Button>
   ),
 );
