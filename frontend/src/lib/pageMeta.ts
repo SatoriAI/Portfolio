@@ -115,11 +115,10 @@ export const pageMeta = (
   // One of the workshop index's later pages: the index's description, its own
   // title and address, so no two pages share either.
   const later = /^\/workshop\/page\/([^/]+)$/.exec(page)?.[1];
-  const number = parsePageNumber(
-    later,
-    pageCount(articlesFor(pieces, language, { drafts }).length),
-  );
-  if (number && number > 1) {
+  const number = later
+    ? parsePageNumber(later, pageCount(articlesFor(pieces, language, { drafts }).length))
+    : null;
+  if (number !== null && number > 1) {
     const pager = translations[language].workshop.pager;
     const canonical = urlIn(language, page);
     return {

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 type SectionHeadingProps = {
   title: string;
   /** Mono label above the title, e.g. "01 / Projects". */
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   /**
    * The lead's first sentence, on its own line. From `lg` up it may run the
    * full width of its column, so a sentence that fits is never broken.

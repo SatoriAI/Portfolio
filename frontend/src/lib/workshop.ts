@@ -198,6 +198,21 @@ export const parsePageNumber = (raw: string | undefined, total: number): number 
   return page <= total ? page : null;
 };
 
+/**
+ * What the index shows at `:page` (none for `/workshop` itself) when its
+ * pieces fill `total` pages: that page, the first page's own address for
+ * `1`, which is the first page's under another name, or nothing.
+ */
+export const indexPageFor = (
+  raw: string | undefined,
+  total: number,
+): { page: number } | { redirect: "/workshop" } | null => {
+  if (raw === undefined) return { page: 1 };
+  const page = parsePageNumber(raw, total);
+  if (page === null) return null;
+  return page === 1 ? { redirect: "/workshop" } : { page };
+};
+
 /** One page of the index: its pieces, and the pages either side, where there are any. */
 export const pageOf = <T>(list: readonly T[], page: number, perPage = PIECES_PER_PAGE) => {
   const total = pageCount(list.length, perPage);

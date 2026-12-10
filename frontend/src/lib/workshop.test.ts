@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   articlesFor,
   formatDate,
+  indexPageFor,
   pageCount,
   pageOf,
   parseArticle,
@@ -137,6 +138,14 @@ describe("paging the index", () => {
   it("keeps the first page at the workshop's own address", () => {
     expect(workshopPagePath(1)).toBe("/workshop");
     expect(workshopPagePath(3)).toBe("/workshop/page/3");
+  });
+
+  it("sends the first page's second address to its own, and finds no page past the last", () => {
+    expect(indexPageFor(undefined, 1)).toEqual({ page: 1 });
+    expect(indexPageFor("2", 3)).toEqual({ page: 2 });
+    expect(indexPageFor("1", 3)).toEqual({ redirect: "/workshop" });
+    expect(indexPageFor("2", 1)).toBeNull();
+    expect(indexPageFor("x", 3)).toBeNull();
   });
 
   it("reads only plain page numbers within the pages there are", () => {

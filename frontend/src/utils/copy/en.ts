@@ -271,6 +271,9 @@ const en = {
       label: "Pages of pieces",
       newer: "Newer",
       older: "Older",
+      /** Each link's name for a screen reader; it starts with the word shown. */
+      newerName: "Newer pieces",
+      olderName: "Older pieces",
       position: "Page {n} of {total}",
       /** The page in a breadcrumb trail. */
       page: "Page {n}",

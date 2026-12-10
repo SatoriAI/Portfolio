@@ -8,6 +8,9 @@ export type WorkshopPagerLabels = {
   label: string;
   newer: string;
   older: string;
+  /** The links' names for a reader who hears them, out of their context: "Newer pieces". */
+  newerName: string;
+  olderName: string;
   /** `{n}` and `{total}` are replaced. */
   position: string;
 };
@@ -36,7 +39,12 @@ const WorkshopPager = ({ page, total, newer, older, labels }: WorkshopPagerProps
     <nav aria-label={labels.label} className="mt-8 grid grid-cols-3 items-center gap-x-4 lg:mt-10">
       <div className="flex">
         {newer && (
-          <Link to={workshopPagePath(newer)} rel="prev" className={LINK}>
+          <Link
+            to={workshopPagePath(newer)}
+            rel="prev"
+            aria-label={labels.newerName}
+            className={LINK}
+          >
             <ArrowLeft aria-hidden="true" className={`${ARROW} group-hover:-translate-x-0.5`} />
             {labels.newer}
           </Link>
@@ -47,7 +55,12 @@ const WorkshopPager = ({ page, total, newer, older, labels }: WorkshopPagerProps
       </p>
       <div className="flex justify-end">
         {older && (
-          <Link to={workshopPagePath(older)} rel="next" className={LINK}>
+          <Link
+            to={workshopPagePath(older)}
+            rel="next"
+            aria-label={labels.olderName}
+            className={LINK}
+          >
             {labels.older}
             <ArrowRight aria-hidden="true" className={`${ARROW} group-hover:translate-x-0.5`} />
           </Link>

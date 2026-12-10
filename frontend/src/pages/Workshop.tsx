@@ -9,7 +9,8 @@ import WorkshopIndex from "@/components/workshop/WorkshopIndex";
 import WorkshopPager from "@/components/workshop/WorkshopPager";
 import { showDrafts, workshopArticles } from "@/content/workshop";
 import { useSettings } from "@/contexts/SettingsContext";
-import { articlesFor, pageCount, pageOf, parsePageNumber } from "@/lib/workshop";
+import { fillTemplate } from "@/lib/text";
+import { articlesFor, indexPageFor, pageCount, pageOf } from "@/lib/workshop";
 import NotFound from "@/pages/NotFound";
 import { translations } from "@/utils/translations";
 
@@ -20,7 +21,7 @@ import { translations } from "@/utils/translations";
  * the pages either side under them, then the shared closing. The first page
  * is `/workshop`, the rest `/workshop/page/<n>`; a page past the last, or not
  * written as a plain number, is not found, and `/workshop/page/1` goes to
- * `/workshop`.
+ * `/workshop` (indexPageFor).
  */
 const Workshop = () => {
   const { language } = useSettings();
@@ -29,10 +30,12 @@ const Workshop = () => {
 
   const { page: raw } = useParams();
   const articles = articlesFor(workshopArticles, language, { drafts: showDrafts });
-  const number = raw === undefined ? 1 : parsePageNumber(raw, pageCount(articles.length));
-  if (number === null) return <NotFound />;
-  if (raw !== undefined && number === 1) return <Navigate to="/workshop" replace />;
-  const shown = pageOf(articles, number);
+  const at = indexPageFor(raw, pageCount(articles.length));
+  if (at === null) return <NotFound />;
+  // The server answers this address with a 301 (config/navigation.ts); this
+  // is for a link followed inside the app.
+  if ("redirect" in at) return <Navigate to={at.redirect} replace />;
+  const shown = pageOf(articles, at.page);
   const indexLabels = {
     minutes: w.minutes,
     onlyIn: w.onlyIn,
@@ -49,7 +52,21 @@ const Workshop = () => {
         <SectionHeading
           level={1}
           heading="eyebrow"
-          eyebrow={t.nav.workshop}
+          eyebrow={
+            // On a later page the heading names which, for a reader who
+            // hears the page rather than sees its title.
+            shown.page > 1 ? (
+              <>
+                {t.nav.workshop}
+                <span className="sr-only">
+                  {", "}
+                  {fillTemplate(w.pager.page, { n: shown.page }).toLowerCase()}
+                </span>
+              </>
+            ) : (
+              t.nav.workshop
+            )
+          }
           title={w.headline}
           leadLine={w.lead}
           className="mb-0 md:mb-0"

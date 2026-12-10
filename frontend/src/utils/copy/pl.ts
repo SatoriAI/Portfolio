@@ -244,6 +244,8 @@ const pl = {
       label: "Strony z tekstami",
       newer: "Nowsze",
       older: "Starsze",
+      newerName: "Nowsze teksty",
+      olderName: "Starsze teksty",
       position: "Strona {n} z {total}",
       page: "Strona {n}",
       title: "Z warsztatu, strona {n} · Dawid Hanrahan",
