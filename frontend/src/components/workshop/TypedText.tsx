@@ -10,21 +10,6 @@ const LETTER_MS = 40;
 const MAX_MS = 1200;
 
 /**
- * A line that types itself out, letter by letter, the first time it is well
- * in view, with an iris cursor that goes when it is done. It plays once and
- * never loops. The line is laid out once, whole, from the start: the letters
- * not yet typed are there but transparent, so it has its final line breaks
- * from the first frame and nothing in it or below it moves as it types. The
- * cursor takes no room in the line, so it cannot move a break either. A
- * second, typed copy laid over the first would wrap on its own (in a box as
- * wide as an inline's fragments, not the heading) and could take a line more
- * than the finished title. Assistive technology reads the whole text, once.
- * Under reduced motion the text is simply there.
- *
- * Whatever comes after the line (an arrow) is kept with its last word, so it
- * never wraps onto a line of its own, while typing or after.
- */
-/**
  * A run of the line with its first `typed` letters shown and the rest kept in
  * place, transparent; the cursor stands at the boundary while it falls in
  * this run.
@@ -51,6 +36,23 @@ const Cursor = () => (
   </span>
 );
 
+/**
+ * A line that types itself out, letter by letter, the first time it is well
+ * in view, with an iris cursor that goes when it is done. It plays once and
+ * never loops. The line is laid out once, whole, from the start: the letters
+ * not yet typed are there but transparent, so it has its final line breaks
+ * from the first frame and nothing in it or below it moves as it types. The
+ * cursor takes no room in the line, so it cannot move a break either. A
+ * second, typed copy laid over the first would wrap on its own (in a box as
+ * wide as an inline's fragments, not the heading) and could take a line more
+ * than the finished title. Assistive technology reads the whole text, once.
+ * Under reduced motion the text is simply there.
+ *
+ * Whatever comes after the line (an arrow) is kept with its last word, so it
+ * never wraps onto a line of its own, while typing or after. It waits,
+ * holding its place but unseen, until the line is typed, then fades in, so
+ * it never points at a line not yet written.
+ */
 const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
   const line = useRef<HTMLSpanElement>(null);
@@ -70,8 +72,16 @@ const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
     return () => window.clearInterval(tick);
   }, [started, done, text.length]);
 
-  const whole = <KeepWithLastWord text={text}>{after}</KeepWithLastWord>;
-  if (done) return whole;
+  if (done)
+    return (
+      <KeepWithLastWord text={text}>
+        {prefersReducedMotion ? (
+          after
+        ) : (
+          <span className="duration-300 animate-in fade-in-0">{after}</span>
+        )}
+      </KeepWithLastWord>
+    );
   const [head, last] = splitLastWord(text);
   return (
     <span ref={line}>
@@ -80,7 +90,7 @@ const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
         <Typed text={head} typed={typed} />
         <span className="whitespace-nowrap">
           <Typed text={last} typed={typed - head.length} />
-          {after}
+          <span className="invisible">{after}</span>
         </span>
       </span>
     </span>
