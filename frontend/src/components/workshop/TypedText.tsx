@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import KeepWithLastWord from "@/components/workshop/KeepWithLastWord";
-import { useOnceInView } from "@/hooks/use-in-view";
+import { useOnceInView, useOnScreenAtMount } from "@/hooks/use-in-view";
 import { usePrefersReducedMotion } from "@/hooks/use-media-query";
 import { splitLastWord } from "@/lib/text";
 
@@ -46,24 +46,36 @@ const Cursor = () => (
  * second, typed copy laid over the first would wrap on its own (in a box as
  * wide as an inline's fragments, not the heading) and could take a line more
  * than the finished title. Assistive technology reads the whole text, once.
- * Under reduced motion the text is simply there.
+ *
+ * As Reveal does, it is written whole until it is measured: a page rendered
+ * at build time is read as it is, by a crawler, before the script runs, or
+ * without it. The browser blanks the line before its first paint only when
+ * it is below the fold, to type when it comes into view; a line already on
+ * screen, or under reduced motion, simply stays whole. Once whole it stays
+ * so, whatever the motion setting does after.
  *
  * Whatever comes after the line (an arrow) is kept with its last word, so it
- * never wraps onto a line of its own, while typing or after. It waits,
- * holding its place but unseen, until the line is typed, then fades in, so
- * it never points at a line not yet written.
+ * never wraps onto a line of its own, while typing or after. While the line
+ * types it holds its place unseen, then fades in, so it never points at a
+ * line not yet written.
  */
 const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
   const line = useRef<HTMLSpanElement>(null);
+  const onScreenAtMount = useOnScreenAtMount(line);
   const [typed, setTyped] = useState(0);
   const [started, setStarted] = useState(false);
-  const done = prefersReducedMotion || typed >= text.length;
+  // Reduced motion, once met, keeps the line whole even if it is turned off.
+  const [stayWhole, setStayWhole] = useState(false);
+  useEffect(() => {
+    if (prefersReducedMotion) setStayWhole(true);
+  }, [prefersReducedMotion]);
 
-  useOnceInView(line, () => setStarted(true), {
-    threshold: 0.6,
-    enabled: !prefersReducedMotion,
-  });
+  // Only a line first measured below the fold types; until measured it is whole.
+  const types = onScreenAtMount === false && !prefersReducedMotion && !stayWhole;
+  const done = !types || typed >= text.length;
+
+  useOnceInView(line, () => setStarted(true), { threshold: 0.6, enabled: types });
 
   useEffect(() => {
     if (!started || done) return;
@@ -74,13 +86,12 @@ const TypedText = ({ text, after }: { text: string; after?: ReactNode }) => {
 
   if (done)
     return (
-      <KeepWithLastWord text={text}>
-        {prefersReducedMotion ? (
-          after
-        ) : (
-          <span className="duration-300 animate-in fade-in-0">{after}</span>
-        )}
-      </KeepWithLastWord>
+      <span ref={line}>
+        <KeepWithLastWord text={text}>
+          {/* Faded in only after typing; a line that was never typed has its arrow from the start. */}
+          {types ? <span className="duration-300 animate-in fade-in-0">{after}</span> : after}
+        </KeepWithLastWord>
+      </span>
     );
   const [head, last] = splitLastWord(text);
   return (
