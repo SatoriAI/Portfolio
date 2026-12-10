@@ -50,6 +50,20 @@ describe("the page render at build time", () => {
     expect(headings).toEqual([words(topic)]);
   });
 
+  // As many pages as the published pieces fill, so these hold as pieces are added.
+  const workshopPages = sitePages.filter((page) => /^\/workshop(\/page\/\d+)?$/.test(page.address));
+
+  it("shows the workshop's pager exactly when its pieces run past one page", async () => {
+    const pager = `aria-label="${translations.en.workshop.pager.label}"`;
+    const { html } = await render("/workshop");
+    expect(html.includes(pager)).toBe(workshopPages.length > 1);
+  });
+
+  it("finds no workshop page past the last", async () => {
+    const { html } = await render(`/workshop/page/${workshopPages.length + 1}`);
+    expect(textOf(html)).toContain(words(translations.en.notFound.title));
+  });
+
   it("writes a Polish piece in Polish, its text included", async () => {
     const slug = "intelligence-from-heat";
     const file = fileURLToPath(new URL(`content/workshop/${slug}.pl.md`, import.meta.url));

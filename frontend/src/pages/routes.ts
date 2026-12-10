@@ -46,6 +46,9 @@ const chunk = (file: keyof typeof LOADERS & string) => {
 
 export const NotFound = chunk("./NotFound.tsx");
 
+/** The workshop's index, at its own address and at each later page's (lib/workshop.ts). */
+const Workshop = chunk("./Workshop.tsx");
+
 /**
  * The pages by path, written once, without a language: the router's
  * basename carries `/pl`. The landing page ships in the main chunk; the
@@ -71,7 +74,8 @@ export const PAGES: readonly {
   { path: "/research", Page: chunk("./Academic.tsx"), lists: ["publications"] },
   { path: "/research/:thread", Page: chunk("./ResearchThreadPage.tsx") },
   { path: "/education", Page: chunk("./Education.tsx"), lists: ["schools", "testimonials"] },
-  { path: "/workshop", Page: chunk("./Workshop.tsx") },
+  { path: "/workshop", Page: Workshop },
+  { path: "/workshop/page/:page", Page: Workshop },
   { path: "/workshop/:slug", Page: chunk("./WorkshopArticle.tsx") },
 ];
 

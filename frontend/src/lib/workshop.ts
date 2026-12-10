@@ -105,6 +105,9 @@ export const readingMinutes = (body: string) =>
 export const parseArticle = (path: string, raw: string): WorkshopArticle => {
   const name = /([^/]+)\.(pl|en)(\.draft)?\.md$/.exec(path);
   if (!name) throw new Error(`Workshop file name must be <slug>.<pl|en>[.draft].md: ${path}`);
+  // `/workshop/page/<n>` is the index's later pages (workshopPagePath).
+  if (name[1].toLowerCase() === "page")
+    throw new Error(`Workshop slug "page" is reserved: ${path}`);
   const { header, body } = parseHeader(raw);
   const format = header.format as WorkshopFormat;
   const updated = header.updated || undefined;
@@ -167,6 +170,59 @@ export const articlesFor = <T extends ArticleHeader>(
       return own ? { ...own, inOtherLanguage: false } : { ...versions[0], inOtherLanguage: true };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+};
+
+/** How many pieces one page of the workshop's index lists. */
+export const PIECES_PER_PAGE = 8;
+
+/** How many pages `count` pieces fill: always at least one, which says so when empty. */
+export const pageCount = (count: number, perPage = PIECES_PER_PAGE) =>
+  Math.max(1, Math.ceil(count / perPage));
+
+/**
+ * The index's page `page`, counted from 1, its first page the newest pieces;
+ * the address the site links to it by: `/workshop` for the first, so that
+ * address never moves, `/workshop/page/<n>` for the rest.
+ */
+export const workshopPagePath = (page: number) =>
+  page <= 1 ? "/workshop" : `/workshop/page/${page}`;
+
+/**
+ * The page number an address's `:page` names, or null where it names no page
+ * of `total`: not written as a plain number, or past the last page. `1` is a
+ * number but not an address of its own (see workshopPagePath).
+ */
+export const parsePageNumber = (raw: string | undefined, total: number): number | null => {
+  if (raw === undefined || !/^[1-9]\d*$/.test(raw)) return null;
+  const page = Number(raw);
+  return page <= total ? page : null;
+};
+
+/**
+ * What the index shows at `:page` (none for `/workshop` itself) when its
+ * pieces fill `total` pages: that page, the first page's own address for
+ * `1`, which is the first page's under another name, or nothing.
+ */
+export const indexPageFor = (
+  raw: string | undefined,
+  total: number,
+): { page: number } | { redirect: "/workshop" } | null => {
+  if (raw === undefined) return { page: 1 };
+  const page = parsePageNumber(raw, total);
+  if (page === null) return null;
+  return page === 1 ? { redirect: "/workshop" } : { page };
+};
+
+/** One page of the index: its pieces, and the pages either side, where there are any. */
+export const pageOf = <T>(list: readonly T[], page: number, perPage = PIECES_PER_PAGE) => {
+  const total = pageCount(list.length, perPage);
+  return {
+    pieces: list.slice((page - 1) * perPage, page * perPage),
+    page,
+    total,
+    newer: page > 1 ? page - 1 : null,
+    older: page < total ? page + 1 : null,
+  };
 };
 
 /** A piece's date as the reader's language writes it: "1 października 2026". */

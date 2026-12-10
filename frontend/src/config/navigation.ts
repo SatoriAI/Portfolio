@@ -24,7 +24,12 @@ export const pages: readonly NavItem[] = [
   { labelKey: "workshop", to: "/workshop" },
 ];
 
-/** Old addresses, kept so shared links still land; each opens its page's current one. */
+/**
+ * Addresses that open another page's: old ones, kept so shared links still
+ * land, and the workshop index's first page under its later pages' form
+ * (lib/workshop.ts). The server answers each with a 301.
+ */
 export const redirects: readonly { from: string; to: string }[] = [
   { from: "/academic", to: "/research" },
+  { from: "/workshop/page/1", to: "/workshop" },
 ];

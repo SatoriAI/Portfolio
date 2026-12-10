@@ -1,7 +1,7 @@
 import { LANGUAGES, localizedPath } from "./locale";
 import type { PageHead } from "./pageMeta";
 import { SNAPSHOT_FILE } from "./snapshot";
-import { type ArticleHeader, lastChanged } from "./workshop";
+import { type ArticleHeader, lastChanged, pageCount, workshopPagePath } from "./workshop";
 
 /**
  * The site's addresses as a crawler and the static server see them, built
@@ -28,10 +28,15 @@ export const absoluteUrl = (path: string) => `${SITE_URL}${canonicalPath(path)}`
 export const publishedPieceSlugs = (pieces: readonly ArticleHeader[]): string[] =>
   [...new Set(pieces.filter((piece) => !piece.draft).map((piece) => piece.slug))].sort();
 
-/** Every page a reader can land on: home, the standalone pages, each piece. */
+/**
+ * Every page a reader can land on: home, the standalone pages, the
+ * workshop index's later pages, each piece. Every language lists every
+ * piece (lib/workshop.ts), so the pieces fill as many pages in each.
+ */
 export const sitePaths = (pages: readonly string[], pieceSlugs: readonly string[]): string[] => [
   "/",
   ...pages,
+  ...Array.from({ length: pageCount(pieceSlugs.length) - 1 }, (_, i) => workshopPagePath(i + 2)),
   ...pieceSlugs.map((slug) => `/workshop/${slug}`),
 ];
 

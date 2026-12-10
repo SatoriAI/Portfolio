@@ -76,7 +76,7 @@ One repository with two halves, each with its own toolchain, Dockerfile and Rail
 
 **Frontend** (React 18, TypeScript, Vite, Tailwind, shadcn/ui, Vitest):
 
-- Routes: `/`, `/experience`, `/research` (the old `/academic` redirects there), `/education`, `/workshop`, `/workshop/:slug`. All except home are lazy-loaded.
+- Routes: `/`, `/experience`, `/research` (the old `/academic` redirects there), `/education`, `/workshop` (from the ninth piece on, its later pages at `/workshop/page/:n`), `/workshop/:slug`. All except home are lazy-loaded.
 - The chat widget closes a code fence the stream has not closed yet on every render, treats 30 seconds of silence as a failure, and aborts the request when the chat closes.
 - Workshop articles are Markdown files read at build time. Drafts (`*.draft.md`) are read only by the dev server.
 - The research figures keep their maths in separate, tested modules. The HeatField motif is a sum of heat kernels drawn on a canvas. It responds to the pointer and stays still under `prefers-reduced-motion`.
