@@ -35,6 +35,10 @@ export const endpoints = {
       feedback: (id: number) => `/api/vex/messages/${id}/feedback/`,
     },
   },
+  workshop: {
+    views: "/api/workshop/views/",
+    reads: "/api/workshop/reads/",
+  },
 } as const;
 
 export function buildUrl(path: string, query?: QueryParams): string {

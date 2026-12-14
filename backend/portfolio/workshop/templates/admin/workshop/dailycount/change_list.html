@@ -1,0 +1,38 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block result_list %}
+  {% if piece_totals %}
+    <h2>{% translate "All days, per piece" %}</h2>
+    <table style="margin-bottom: 2em">
+      <thead>
+        <tr>
+          <th>{% translate "Piece" %}</th>
+          <th>{% translate "Views" %}</th>
+          <th>{% translate "Reads" %}</th>
+          <th>{% translate "Read rate" %}</th>
+          <th>{% translate "Views, last 7 days" %}</th>
+          <th>{% translate "Views, last 30 days" %}</th>
+          <th>{% translate "Views in Polish" %}</th>
+          <th>{% translate "Views in English" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for piece in piece_totals %}
+          <tr>
+            <td><a href="?slug={{ piece.slug|urlencode }}">{{ piece.title }}</a></td>
+            <td>{{ piece.views }}</td>
+            <td>{{ piece.reads }}</td>
+            <td>{{ piece.read_rate }}</td>
+            <td>{{ piece.week }}</td>
+            <td>{{ piece.month }}</td>
+            <td>{{ piece.pl }}</td>
+            <td>{{ piece.en }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <h2>{% translate "Day by day" %}</h2>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

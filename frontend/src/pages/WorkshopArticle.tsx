@@ -13,6 +13,7 @@ import { showDrafts, workshopArticles } from "@/content/workshop";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useLauncherAside } from "@/hooks/use-launcher-aside";
 import { useScrollFrame } from "@/hooks/use-scroll-frame";
+import { useWorkshopCounts } from "@/hooks/use-workshop-counts";
 import { useArticleText } from "@/lib/queries";
 import { fillTemplate, pad2 } from "@/lib/text";
 import { cn } from "@/lib/utils";
@@ -95,6 +96,8 @@ const WorkshopArticle = () => {
   const indexPath = useIndexPath(pageCount(articles.length));
   const text = useArticleText(article);
   const sections = useMemo(() => (text.data ? splitSections(text.data) : []), [text.data]);
+  // The visit, and the read once the end has been reached (for the admin only).
+  const endRef = useWorkshopCounts(article);
 
   // The section being read: the last one whose top has passed a third of
   // the way down the screen. Colour only; nothing moves.
@@ -233,6 +236,8 @@ const WorkshopArticle = () => {
                 </Grid>
               );
             })}
+            {/* The end of the text, there only once the text is. */}
+            {sections.length > 0 && <div ref={endRef} aria-hidden="true" />}
           </article>
         </div>
       </Section>

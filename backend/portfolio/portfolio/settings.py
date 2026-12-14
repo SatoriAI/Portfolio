@@ -92,6 +92,7 @@ INSTALLED_APPS = [
     "utils",
     "vex",
     "work",
+    "workshop",
 ]
 
 MIDDLEWARE = [

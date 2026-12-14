@@ -41,6 +41,7 @@ urlpatterns = [
     path("api/work/", include("work.urls")),
     path("api/university/", include("university.urls")),
     path("api/vex/", include("vex.urls")),
+    path("api/workshop/", include("workshop.urls")),
 ]
 
 if settings.DEBUG:
