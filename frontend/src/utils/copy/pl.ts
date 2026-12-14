@@ -233,6 +233,12 @@ const pl = {
       },
     },
     minutes: "{n} min czytania",
+    /**
+     * How many have read a piece to the end, all languages together, by
+     * plural form (Intl.PluralRules). Counted as reads, shown as readers:
+     * the count is per visit, so one reader may count twice on another day.
+     */
+    readers: { one: "{n} czytelnik", other: "{n} czytelników" },
     tags: "Tematy",
     onlyIn: { pl: "na razie tylko po polsku", en: "na razie tylko po angielsku" },
     onlyInLong: {

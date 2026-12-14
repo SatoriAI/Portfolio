@@ -328,6 +328,14 @@ VEX_CONTACT_EMAIL = env("VEX_CONTACT_EMAIL", default="dawidhanrahan@gmail.com")
 VEX_OWNER_NAME = "Dawid Hanrahan"
 VEX_OWNER_FIRST_NAME = "Dawid"
 
+# A workshop piece shows its read count on the site once it has been read this many times, all languages together;
+# below it the count stays in the admin, where a fresh piece's handful of reads would read as an admission.
+WORKSHOP_READS_SHOWN_FROM = env.int("WORKSHOP_READS_SHOWN_FROM", default=20)
+if WORKSHOP_READS_SHOWN_FROM < 1:
+    raise ImproperlyConfigured(
+        f"WORKSHOP_READS_SHOWN_FROM={WORKSHOP_READS_SHOWN_FROM}: a count is shown from 1 read at the least."
+    )
+
 # Logs to stdout, which is what Railway keeps: Vex's own INFO lines (one per answer, with its tokens and timings) and
 # Django's warnings and errors. Without this, Vex's INFO lines are dropped and Django's errors go only to email.
 LOGGING = {

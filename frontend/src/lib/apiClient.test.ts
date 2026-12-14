@@ -38,3 +38,28 @@ describe("apiFetch", () => {
     expect(await language("/research")).toBe("en");
   });
 });
+
+describe("apiFetch's Content-Type", () => {
+  const headersOf = async (call: () => Promise<unknown>) => {
+    const fetch = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response("{}", { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { location: { pathname: "/" } });
+    await call();
+    return fetch.mock.lastCall![1].headers as Record<string, string>;
+  };
+
+  // A typed GET is not a simple request: the browser would preflight it.
+  it("is not sent without a body", async () => {
+    expect(await headersOf(() => apiClient.get("/api/workshop/reads/totals/"))).not.toHaveProperty(
+      "Content-Type",
+    );
+  });
+
+  it("is JSON with a body", async () => {
+    expect((await headersOf(() => apiClient.post("/api/chat/", {})))["Content-Type"]).toBe(
+      "application/json",
+    );
+  });
+});

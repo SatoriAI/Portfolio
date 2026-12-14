@@ -38,6 +38,7 @@ export const endpoints = {
   workshop: {
     views: "/api/workshop/views/",
     reads: "/api/workshop/reads/",
+    readTotals: "/api/workshop/reads/totals/",
   },
 } as const;
 

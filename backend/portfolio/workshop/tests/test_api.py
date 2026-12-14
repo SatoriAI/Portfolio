@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from vex.utils.cache import CacheUnavailable
+from workshop.api.views import READ_TOTALS_MAX_AGE
 from workshop.models import DailyCount
 from workshop.tests.helpers import published
 
@@ -126,3 +127,50 @@ class CountViewTestCase(TestCase):
         client.force_login(get_user_model().objects.create_superuser("admin", "admin@example.com", "pw"))
         response = client.post(reverse("workshop:views"), PIECE, content_type="application/json")
         self.assertEqual(response.status_code, 204)
+
+
+@override_settings(WORKSHOP_READS_SHOWN_FROM=20)
+class ReadTotalsViewTestCase(TestCase):
+    def setUp(self) -> None:
+        patcher = published()
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def totals(self) -> dict[str, int]:
+        response = APIClient().get(reverse("workshop:read-totals"))
+        self.assertEqual(response.status_code, 200)
+        return response.json()  # type: ignore[no-any-return]
+
+    def add(self, slug: str, language: str, day: date, reads: int) -> None:
+        # Views are never sent, so any number of them will do: more than the reads, as the counting keeps them.
+        DailyCount.objects.create(slug=slug, language=language, day=day, views=reads * 3, reads=reads)
+
+    def test_adds_up_every_language_and_day(self) -> None:
+        self.add("intelligence-from-heat", "pl", date(2026, 12, 1), reads=12)
+        self.add("intelligence-from-heat", "en", date(2026, 12, 1), reads=5)
+        self.add("intelligence-from-heat", "pl", date(2026, 12, 2), reads=3)
+        self.assertEqual(self.totals(), {"intelligence-from-heat": 20})
+
+    def test_a_piece_read_fewer_times_than_the_threshold_is_not_sent(self) -> None:
+        self.add("intelligence-from-heat", "pl", date(2026, 12, 1), reads=19)
+        self.add("does-diffusion-keep-its-character", "pl", date(2026, 12, 1), reads=25)
+        self.assertEqual(self.totals(), {"does-diffusion-keep-its-character": 25})
+
+    def test_the_threshold_comes_from_the_settings(self) -> None:
+        self.add("intelligence-from-heat", "pl", date(2026, 12, 1), reads=3)
+        with override_settings(WORKSHOP_READS_SHOWN_FROM=3):
+            self.assertEqual(self.totals(), {"intelligence-from-heat": 3})
+        with override_settings(WORKSHOP_READS_SHOWN_FROM=4):
+            self.assertEqual(self.totals(), {})
+
+    def test_a_piece_no_longer_published_is_not_sent(self) -> None:
+        self.add("a-withdrawn-piece", "pl", date(2026, 12, 1), reads=50)
+        self.assertEqual(self.totals(), {})
+
+    def test_sends_reads_only(self) -> None:
+        self.add("intelligence-from-heat", "pl", date(2026, 12, 1), reads=30)
+        self.assertEqual(self.totals(), {"intelligence-from-heat": 30})
+
+    def test_may_be_reused_for_a_few_minutes(self) -> None:
+        response = APIClient().get(reverse("workshop:read-totals"))
+        self.assertEqual(response["Cache-Control"], f"public, max-age={READ_TOTALS_MAX_AGE}")

@@ -46,7 +46,9 @@ export async function apiFetch<TResponse extends JsonValue, TBody extends JsonVa
   if (!("Accept-Language" in computedHeaders)) {
     computedHeaders["Accept-Language"] = pageLanguage();
   }
-  if (!isFormData) {
+  // Only a body has a type. Without one the request stays a simple one for
+  // CORS (Accept-Language is safelisted), so the browser sends no preflight.
+  if (body !== undefined && !isFormData) {
     computedHeaders["Content-Type"] = computedHeaders["Content-Type"] || "application/json";
   }
   const init: RequestInit = {
