@@ -6,6 +6,7 @@ import {
   markdownToPlainText,
   pad2,
   paragraphsOf,
+  pluralize,
   splitLastWord,
 } from "./text";
 
@@ -50,5 +51,36 @@ describe("text", () => {
     expect(markdownToPlainText("snake_case_name and 2 * 3 * 4")).toBe(
       "snake_case_name and 2 * 3 * 4",
     );
+  });
+});
+
+describe("pluralize", () => {
+  const en = { one: "{n} read", other: "{n} reads" };
+  const pl = {
+    one: "{n} przeczytanie",
+    few: "{n} przeczytania",
+    many: "{n} przeczytań",
+    other: "{n} przeczytania",
+  };
+
+  it("picks the English form", () => {
+    expect(pluralize(en, 1, "en")).toBe("1 read");
+    expect(pluralize(en, 20, "en")).toBe("20 reads");
+  });
+
+  it("picks each of the three Polish forms", () => {
+    expect(pluralize(pl, 1, "pl")).toBe("1 przeczytanie");
+    expect(pluralize(pl, 22, "pl")).toBe("22 przeczytania");
+    expect(pluralize(pl, 25, "pl")).toBe("25 przeczytań");
+    expect(pluralize(pl, 112, "pl")).toBe("112 przeczytań");
+  });
+
+  it("writes the number as the locale does", () => {
+    expect(pluralize(en, 12345, "en")).toBe("12,345 reads");
+    expect(pluralize(pl, 12345, "pl")).toBe("12\u00a0345 przeczytań");
+  });
+
+  it("falls back to the other form", () => {
+    expect(pluralize({ other: "{n} reads" }, 1, "en")).toBe("1 reads");
   });
 });

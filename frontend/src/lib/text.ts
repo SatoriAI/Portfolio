@@ -15,6 +15,21 @@ export const fillTemplate = (template: string, values: Record<string, string | n
   );
 
 /**
+ * The form of a counted phrase that `n` takes in `locale`, with `{n}` filled
+ * in as the locale writes numbers: "1 read", "3 reads"; "1 przeczytanie",
+ * "3 przeczytania", "128 przeczytań". Forms a language does not use (English
+ * has no "few") fall back to `other`.
+ */
+export const pluralize = (
+  forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string },
+  n: number,
+  locale: string,
+) =>
+  fillTemplate(forms[new Intl.PluralRules(locale).select(n)] ?? forms.other, {
+    n: new Intl.NumberFormat(locale).format(n),
+  });
+
+/**
  * A line cut before its last word, so whatever follows it (an arrow, a
  * cursor) can be kept on the same line as that word: "a b c" → ["a b ", "c"].
  */

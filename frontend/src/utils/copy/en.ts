@@ -258,6 +258,12 @@ const en = {
       },
     },
     minutes: "{n} min read",
+    /**
+     * How many have read a piece to the end, all languages together, by
+     * plural form (Intl.PluralRules). Counted as reads, shown as readers:
+     * the count is per visit, so one reader may count twice on another day.
+     */
+    readers: { one: "{n} reader", other: "{n} readers" },
     tags: "Topics",
     /** A piece shown in the language it was written in, keyed by that language. */
     onlyIn: { pl: "Polish only for now", en: "English only for now" },

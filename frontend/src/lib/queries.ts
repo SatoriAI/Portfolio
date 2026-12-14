@@ -1,9 +1,11 @@
 import { useCallback } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 
+import { endpoints } from "@/config/endpoints";
 import { loadArticleBody } from "@/content/workshop";
 import { useSettings } from "@/contexts/SettingsContext";
 
+import { apiClient } from "./apiClient";
 import { fetchExperiences, mapApiExperienceToUi } from "./experiencesService";
 import { fetchProjects, mapApiProjectToUi } from "./projectsService";
 import { fetchPublications, mapApiPublicationToUi } from "./publicationsService";
@@ -90,6 +92,19 @@ export const useArticleText = (article: ArticleHeader | undefined) =>
     queryKey: articleTextKey(article),
     queryFn: () => loadArticleBody(article as ArticleHeader),
     enabled: article !== undefined,
+  });
+
+/**
+ * How many times each workshop piece has been read, slug to reads, all
+ * languages together. The backend lists only pieces read often enough to
+ * show (its WORKSHOP_READS_SHOWN_FROM), so a piece missing here shows no
+ * count. Fetched in the browser only, once a visit: the build writes pages
+ * without it, and a count that fails to arrive is simply not shown.
+ */
+export const useReadTotals = () =>
+  useQuery({
+    queryKey: ["workshop-read-totals"],
+    queryFn: () => apiClient.get<Record<string, number>>(endpoints.workshop.readTotals),
   });
 
 /** A piece's text, fetched ahead of its page's first render (see preparePage). */

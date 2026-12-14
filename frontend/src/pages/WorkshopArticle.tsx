@@ -14,8 +14,8 @@ import { useSettings } from "@/contexts/SettingsContext";
 import { useLauncherAside } from "@/hooks/use-launcher-aside";
 import { useScrollFrame } from "@/hooks/use-scroll-frame";
 import { useWorkshopCounts } from "@/hooks/use-workshop-counts";
-import { useArticleText } from "@/lib/queries";
-import { fillTemplate, pad2 } from "@/lib/text";
+import { useArticleText, useReadTotals } from "@/lib/queries";
+import { fillTemplate, pad2, pluralize } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
   articlesFor,
@@ -98,6 +98,8 @@ const WorkshopArticle = () => {
   const sections = useMemo(() => (text.data ? splitSections(text.data) : []), [text.data]);
   // The visit, and the read once the end has been reached (for the admin only).
   const endRef = useWorkshopCounts(article);
+  // Listed only once read often enough to show (see useReadTotals).
+  const reads = useReadTotals().data?.[slug?.toLowerCase() ?? ""];
 
   // The section being read: the last one whose top has passed a third of
   // the way down the screen. Colour only; nothing moves.
@@ -150,6 +152,7 @@ const WorkshopArticle = () => {
                   date={article.date}
                   locale={language}
                   minutes={fillTemplate(w.minutes, { n: article.minutes })}
+                  reads={reads === undefined ? undefined : pluralize(w.readers, reads, language)}
                   tags={article.tags}
                   tagsLabel={w.tags}
                 />
