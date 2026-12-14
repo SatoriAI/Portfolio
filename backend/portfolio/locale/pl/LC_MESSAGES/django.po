@@ -614,6 +614,58 @@ msgstr "Cel"
 msgid "Summary last attempted"
 msgstr "Ostatnia próba podsumowania"
 
+#: workshop/apps.py:8
+msgid "Workshop"
+msgstr "Warsztat"
+
+#: workshop/choices.py:8
+msgid "Polish"
+msgstr "Polski"
+
+#: workshop/choices.py:9
+msgid "English"
+msgstr "Angielski"
+
+#: workshop/choices.py:15 workshop/models.py:17 workshop/templates/admin/workshop/dailycount/change_list.html:11
+msgid "Views"
+msgstr "Wyświetlenia"
+
+#: workshop/choices.py:16 workshop/models.py:18 workshop/templates/admin/workshop/dailycount/change_list.html:12
+msgid "Reads"
+msgstr "Przeczytania"
+
+#: workshop/models.py:14 workshop/templates/admin/workshop/dailycount/change_list.html:10
+msgid "Piece"
+msgstr "Tekst"
+
+#: workshop/models.py:16
+msgid "Day"
+msgstr "Dzień"
+
+#: workshop/models.py:21 workshop/models.py:22
+msgid "Views and reads"
+msgstr "Wyświetlenia i przeczytania"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:6
+msgid "All days, per piece"
+msgstr "Wszystkie dni, według tekstu"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:13
+msgid "Read rate"
+msgstr "Odsetek przeczytań"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:36
+msgid "Day by day"
+msgstr "Dzień po dniu"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:18
+msgid "Views, last 7 / 30 days"
+msgstr "Wyświetlenia, ostatnie 7 / 30 dni"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:19
+msgid "Views, Polish / English"
+msgstr "Wyświetlenia, polski / angielski"
+
 #~ msgid "Inject Document(s) to Vector Database"
 #~ msgstr "Wstrzyknij Dokument(y) do Wektorowej Bazy Danych"
 
