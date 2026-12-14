@@ -4,17 +4,18 @@
 {% block result_list %}
   {% if piece_totals %}
     <h2>{% translate "All days, per piece" %}</h2>
-    <table style="margin-bottom: 2em">
+    {# Set as the admin's own list below: a heading is padded through div.text > span, and the table scrolls in a #}
+    {# .results box rather than running under the filters. Its headings may wrap: on one line they would not fit. #}
+    <div class="results" style="margin-bottom: 2em">
+    <table style="width: 100%">
       <thead>
         <tr>
-          <th>{% translate "Piece" %}</th>
-          <th>{% translate "Views" %}</th>
-          <th>{% translate "Reads" %}</th>
-          <th>{% translate "Read rate" %}</th>
-          <th>{% translate "Views, last 7 days" %}</th>
-          <th>{% translate "Views, last 30 days" %}</th>
-          <th>{% translate "Views in Polish" %}</th>
-          <th>{% translate "Views in English" %}</th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Piece" %}</span></div></th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Views" %}</span></div></th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Reads" %}</span></div></th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Read rate" %}</span></div></th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Views, last 7 / 30 days" %}</span></div></th>
+          <th scope="col" style="white-space: normal"><div class="text"><span>{% translate "Views, Polish / English" %}</span></div></th>
         </tr>
       </thead>
       <tbody>
@@ -24,14 +25,13 @@
             <td>{{ piece.views }}</td>
             <td>{{ piece.reads }}</td>
             <td>{{ piece.read_rate }}</td>
-            <td>{{ piece.week }}</td>
-            <td>{{ piece.month }}</td>
-            <td>{{ piece.pl }}</td>
-            <td>{{ piece.en }}</td>
+            <td>{{ piece.week }} / {{ piece.month }}</td>
+            <td>{{ piece.pl }} / {{ piece.en }}</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
     <h2>{% translate "Day by day" %}</h2>
   {% endif %}
   {{ block.super }}

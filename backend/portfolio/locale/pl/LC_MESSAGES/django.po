@@ -654,25 +654,17 @@ msgstr "Wszystkie dni, według tekstu"
 msgid "Read rate"
 msgstr "Odsetek przeczytań"
 
-#: workshop/templates/admin/workshop/dailycount/change_list.html:14
-msgid "Views, last 7 days"
-msgstr "Wyświetlenia, ostatnie 7 dni"
-
-#: workshop/templates/admin/workshop/dailycount/change_list.html:15
-msgid "Views, last 30 days"
-msgstr "Wyświetlenia, ostatnie 30 dni"
-
-#: workshop/templates/admin/workshop/dailycount/change_list.html:16
-msgid "Views in Polish"
-msgstr "Wyświetlenia po polsku"
-
-#: workshop/templates/admin/workshop/dailycount/change_list.html:17
-msgid "Views in English"
-msgstr "Wyświetlenia po angielsku"
-
 #: workshop/templates/admin/workshop/dailycount/change_list.html:36
 msgid "Day by day"
 msgstr "Dzień po dniu"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:18
+msgid "Views, last 7 / 30 days"
+msgstr "Wyświetlenia, ostatnie 7 / 30 dni"
+
+#: workshop/templates/admin/workshop/dailycount/change_list.html:19
+msgid "Views, Polish / English"
+msgstr "Wyświetlenia, polski / angielski"
 
 #~ msgid "Inject Document(s) to Vector Database"
 #~ msgstr "Wstrzyknij Dokument(y) do Wektorowej Bazy Danych"
