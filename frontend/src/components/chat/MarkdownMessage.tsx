@@ -1,9 +1,9 @@
-import type { ComponentPropsWithoutRef, MouseEvent } from "react";
+import { type ComponentPropsWithoutRef, type MouseEvent, useContext } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 
-import { useVex } from "@/contexts/VexContext";
+import { FollowLinkContext } from "@/components/chat/followLink";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { internalPath } from "@/lib/internalLink";
 import { MEDIA } from "@/lib/media";
@@ -22,11 +22,11 @@ type MarkdownMessageProps = {
  * useBackToClose).
  */
 const SiteLink = ({ to, ...props }: ComponentPropsWithoutRef<"a"> & { to: string }) => {
-  const { closeVex } = useVex();
+  const followLink = useContext(FollowLinkContext);
   const coversPage = !useMediaQuery(MEDIA.sm);
   const onClick = (event: MouseEvent) => {
     // A click that opens a new tab leaves this page as it is.
-    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) closeVex();
+    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) followLink();
   };
   return <Link {...props} to={to} replace={coversPage || undefined} onClick={onClick} />;
 };

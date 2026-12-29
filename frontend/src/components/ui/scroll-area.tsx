@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-    /** For the element that scrolls, such as its onScroll. */
-    viewportProps?: React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Viewport>;
+    /** For the element that scrolls, such as its ref and onScroll. */
+    viewportProps?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>;
   }
 >(({ className, children, viewportProps, ...props }, ref) => (
   <ScrollAreaPrimitive.Root

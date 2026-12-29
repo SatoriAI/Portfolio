@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { BrandSymbol } from "@/components/brand/BrandLogo";
+import { FollowLinkContext } from "@/components/chat/followLink";
 import MessageActions from "@/components/chat/MessageActions";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -25,8 +26,9 @@ import { useLatest } from "@/hooks/use-latest";
 import { useMediaQuery, usePrefersReducedMotion } from "@/hooks/use-media-query";
 import { apiFetch } from "@/lib/apiClient";
 import { copyText } from "@/lib/clipboard";
-import { followsAfterScroll } from "@/lib/followScroll";
+import { followsAfterScroll, type ScrollPosition } from "@/lib/followScroll";
 import { matchesMedia, MEDIA } from "@/lib/media";
+import { isOnScreenKeyboardUp } from "@/lib/onScreenKeyboard";
 import { markdownToPlainText } from "@/lib/text";
 import {
   type ChatMessage,
@@ -161,7 +163,13 @@ const ChatWidget = ({
   // Whether the chat keeps its newest text in view: until the reader scrolls
   // up, and again once they are back at the end or ask something.
   const [following, setFollowing] = useState(true);
-  const lastScrollTopRef = useRef(0);
+  const followingRef = useLatest(following);
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const lastPositionRef = useRef<ScrollPosition>({
+    scrollTop: 0,
+    scrollHeight: 0,
+    clientHeight: 0,
+  });
 
   // Below sm the panel covers the page, so Back closes it, as it would a page.
   useBackToClose(isOpen && !wideScreen, onClose);
@@ -194,6 +202,14 @@ const ChatWidget = ({
     if (run === hydration.current) dispatch({ type: "hydrated", stored });
   };
 
+  // Following a link out of a reply is not giving the reply up: it goes on
+  // behind the page, and the conversation is there, as it is, on the next open.
+  const leftByLinkRef = useRef(false);
+  const handleFollowLink = () => {
+    leftByLinkRef.current = true;
+    onClose();
+  };
+
   // Body scroll locking is handled by the Dialog while it is open.
   useEffect(() => {
     if (!isOpen) return;
@@ -202,14 +218,19 @@ const ChatWidget = ({
     initialScrollDoneRef.current = false;
     setFollowing(true);
 
-    // Every open reloads the history (the server keeps only finished answers,
+    // Left by a link, the conversation is still the one on screen; a history
+    // read now could miss a reply that finishes meanwhile, and replace it.
+    // Any other open reloads the history (the server keeps only finished answers,
     // so one cut off by closing is gone, question and all), and a question
     // asked or handed over meanwhile waits for it in the queue: sent first, it
     // would be overwritten by the history arriving after it.
-    hydrateMessagesIfNeeded();
+    if (!chat.hydrated) hydrateMessagesIfNeeded();
     // Closing abandons the reply in flight (the answer effect aborts its
     // request) and marks the history stale for the next open.
-    return () => dispatch({ type: "close" });
+    return () => {
+      if (leftByLinkRef.current) leftByLinkRef.current = false;
+      else dispatch({ type: "close" });
+    };
   }, [isOpen]);
 
   // Scroll to bottom on open and on any message or loading change, unless the
@@ -229,12 +250,30 @@ const ChatWidget = ({
     return () => cancelAnimationFrame(id);
   }, [isOpen, messages, isLoading, isStreaming, following, prefersReducedMotion]);
 
-  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const viewport = event.currentTarget;
-    const previousTop = lastScrollTopRef.current;
-    lastScrollTopRef.current = viewport.scrollTop;
-    setFollowing((now) => followsAfterScroll(now, previousTop, viewport));
+  const readPosition = (element: HTMLElement): ScrollPosition => {
+    const { scrollTop, scrollHeight, clientHeight } = element;
+    return { scrollTop, scrollHeight, clientHeight };
   };
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const previous = lastPositionRef.current;
+    const current = readPosition(event.currentTarget);
+    lastPositionRef.current = current;
+    setFollowing((now) => followsAfterScroll(now, previous, current));
+  };
+
+  // A resized panel (a turned phone, a composer grown by a line) keeps the
+  // end in view if it was, and where that leaves it is not the reader's scroll.
+  useEffect(() => {
+    if (!viewport) return;
+    const resized = new ResizeObserver(() => {
+      if (followingRef.current)
+        viewport.scrollTo({ top: viewport.scrollHeight, behavior: "instant" });
+      lastPositionRef.current = readPosition(viewport);
+    });
+    resized.observe(viewport);
+    return () => resized.disconnect();
+  }, [viewport, followingRef]);
 
   const handleToLatest = () => {
     setFollowing(true);
@@ -245,8 +284,10 @@ const ChatWidget = ({
   // Where focus goes from a control the conversation replaces: the composer,
   // or, where that would bring up the on-screen keyboard, the conversation,
   // which also puts away a keyboard that is up, so the reply has the room.
+  // Typing on a tablet's hardware keyboard brings none up, and stays put.
   const settleFocus = () => {
-    if (matchesMedia(MEDIA.finePointer)) textareaRef.current?.focus();
+    const typing = document.activeElement === textareaRef.current && !isOnScreenKeyboardUp();
+    if (typing || matchesMedia(MEDIA.finePointer)) textareaRef.current?.focus();
     else logRef.current?.focus({ preventScroll: true });
   };
 
@@ -378,6 +419,7 @@ const ChatWidget = ({
     // A history load still in flight belongs to the forgotten conversation.
     hydration.current++;
     dispatch({ type: "clear" });
+    setFollowing(true);
     forgetSession();
     // At the top: the default corner is where the chat's composer sits.
     notify.success(t.chat.clear, { position: "top-center" });
@@ -613,7 +655,7 @@ const ChatWidget = ({
               thing scrolls or wraps in its bubble. */}
             <ScrollArea
               className="min-h-0 flex-1 p-4 [&_[data-radix-scroll-area-content]]:min-w-0"
-              viewportProps={{ onScroll: handleScroll }}
+              viewportProps={{ ref: setViewport, onScroll: handleScroll }}
             >
               {showEmptyState ? emptyState : aiNotice(false)}
               {/* The conversation is a log, but a silent one: streamed in word
@@ -627,120 +669,122 @@ const ChatWidget = ({
                 aria-label={t.chat.conversation}
                 className="space-y-4 outline-none"
               >
-                {messages.map((message) => {
-                  // The widths are important: .prose sets max-w-none over them.
-                  const bubble = (
-                    <div
-                      className={`prose prose-sm min-w-0 rounded-xl px-4 [overflow-wrap:anywhere] prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
-                        message.isUser
-                          ? "prose-invert !max-w-[85%] bg-chosen py-2 text-chosen-foreground"
-                          : message.error
-                            ? "!max-w-full border border-destructive/40 bg-blush py-2 text-foreground"
-                            : "!max-w-full border border-border bg-lavender/40 py-2 text-foreground"
-                      }`}
-                    >
-                      {message.isUser ? (
-                        <p className="not-prose m-0 whitespace-pre-wrap text-sm leading-6">
-                          {message.text}
-                        </p>
-                      ) : message.noAnswer ? (
-                        <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
-                          {t.chat.noAnswer}
-                        </p>
-                      ) : message.error ? (
-                        <p
-                          role="alert"
-                          className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
-                        >
-                          <AlertCircle
-                            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
-                            <ContactFallback sentence={t.chat.errorFallback} />
-                          </span>
-                        </p>
-                      ) : message.stopped && !message.text ? (
-                        <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
-                          {t.chat.stopped}
-                        </p>
-                      ) : (
-                        <>
-                          <MarkdownBoundary
-                            fallback={
-                              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                                {message.text}
-                              </p>
-                            }
-                            resetKey={`${message.id}:${message.text.length}`}
+                <FollowLinkContext.Provider value={handleFollowLink}>
+                  {messages.map((message) => {
+                    // The widths are important: .prose sets max-w-none over them.
+                    const bubble = (
+                      <div
+                        className={`prose prose-sm min-w-0 rounded-xl px-4 [overflow-wrap:anywhere] prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
+                          message.isUser
+                            ? "prose-invert !max-w-[85%] bg-chosen py-2 text-chosen-foreground"
+                            : message.error
+                              ? "!max-w-full border border-destructive/40 bg-blush py-2 text-foreground"
+                              : "!max-w-full border border-border bg-lavender/40 py-2 text-foreground"
+                        }`}
+                      >
+                        {message.isUser ? (
+                          <p className="not-prose m-0 whitespace-pre-wrap text-sm leading-6">
+                            {message.text}
+                          </p>
+                        ) : message.noAnswer ? (
+                          <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
+                            {t.chat.noAnswer}
+                          </p>
+                        ) : message.error ? (
+                          <p
+                            role="alert"
+                            className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
                           >
-                            <Suspense
+                            <AlertCircle
+                              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
+                              <ContactFallback sentence={t.chat.errorFallback} />
+                            </span>
+                          </p>
+                        ) : message.stopped && !message.text ? (
+                          <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
+                            {t.chat.stopped}
+                          </p>
+                        ) : (
+                          <>
+                            <MarkdownBoundary
                               fallback={
                                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                                   {message.text}
                                 </p>
                               }
+                              resetKey={`${message.id}:${message.text.length}`}
                             >
-                              <MarkdownMessage
-                                text={message.text}
-                                streaming={message.id === chat.replyId}
-                              />
-                            </Suspense>
-                          </MarkdownBoundary>
-                          {(message.stopped || message.truncated) && (
-                            <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
-                              {message.stopped ? t.chat.stopped : t.chat.truncated}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  );
+                              <Suspense
+                                fallback={
+                                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                                    {message.text}
+                                  </p>
+                                }
+                              >
+                                <MarkdownMessage
+                                  text={message.text}
+                                  streaming={message.id === chat.replyId}
+                                />
+                              </Suspense>
+                            </MarkdownBoundary>
+                            {(message.stopped || message.truncated) && (
+                              <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
+                                {message.stopped ? t.chat.stopped : t.chat.truncated}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
 
-                  return message.isUser ? (
-                    <div key={message.id} className="flex justify-end gap-3">
-                      {bubble}
-                      <div
-                        aria-hidden="true"
-                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
-                      >
-                        <User className="h-4 w-4" />
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={message.id} className="group/message flex justify-start gap-3">
-                      <div
-                        aria-hidden="true"
-                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
-                      >
-                        <Bot className="h-4 w-4" />
-                      </div>
-                      <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                    return message.isUser ? (
+                      <div key={message.id} className="flex justify-end gap-3">
                         {bubble}
-                        <MessageActions
-                          message={message}
-                          finished={
-                            message.id !== chat.replyId &&
-                            !message.error &&
-                            !message.noAnswer &&
-                            !message.stopped &&
-                            !message.incomplete
-                          }
-                          canRetry={
-                            retryQuestion !== null && message === messages[messages.length - 1]
-                          }
-                          onRetry={handleRetry}
-                          canContinue={message === continuable}
-                          onContinue={handleContinue}
-                          onCopy={handleCopy}
-                          onRate={(value) => handleRate(message, value)}
-                          labels={t.chat}
-                        />
+                        <div
+                          aria-hidden="true"
+                          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
+                        >
+                          <User className="h-4 w-4" />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    ) : (
+                      <div key={message.id} className="group/message flex justify-start gap-3">
+                        <div
+                          aria-hidden="true"
+                          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
+                        >
+                          <Bot className="h-4 w-4" />
+                        </div>
+                        <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                          {bubble}
+                          <MessageActions
+                            message={message}
+                            finished={
+                              message.id !== chat.replyId &&
+                              !message.error &&
+                              !message.noAnswer &&
+                              !message.stopped &&
+                              !message.incomplete
+                            }
+                            canRetry={
+                              retryQuestion !== null && message === messages[messages.length - 1]
+                            }
+                            onRetry={handleRetry}
+                            canContinue={message === continuable}
+                            onContinue={handleContinue}
+                            onCopy={handleCopy}
+                            onRate={(value) => handleRate(message, value)}
+                            labels={t.chat}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </FollowLinkContext.Provider>
               </div>
               {isLoading && (
                 <div className="mt-4 flex gap-3" role="status" aria-label={t.chat.typing}>

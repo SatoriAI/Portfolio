@@ -8,6 +8,22 @@ const MARK = "panel";
 const onPanelEntry = () =>
   Boolean((window.history.state as Record<string, unknown> | null)?.[MARK]);
 
+// Set from taking a panel's entry out until the browser has gone back, which
+// it does later: a panel opened in between waits, or that late step back would
+// close it.
+let leaving: Promise<void> | null = null;
+
+const leaveEntry = () => {
+  leaving = new Promise((resolve) => {
+    const left = () => {
+      leaving = null;
+      resolve();
+    };
+    window.addEventListener("popstate", left, { once: true });
+  });
+  window.history.back();
+};
+
 /**
  * While `active`, the browser's Back closes the panel rather than leaving the
  * page: for a panel that covers the whole screen, where Back reads as "close".
@@ -22,17 +38,26 @@ export function useBackToClose(active: boolean, onClose: () => void) {
   const close = useLatest(onClose);
   useEffect(() => {
     if (!active) return;
-    // Already there after a reload, or Forward onto a closed panel's entry.
-    if (!onPanelEntry()) {
-      window.history.pushState({ ...window.history.state, [MARK]: true }, "");
-    }
     const onPop = () => {
       if (!onPanelEntry()) close.current();
     };
-    window.addEventListener("popstate", onPop);
+    let closed = false;
+    let entered = false;
+    const enter = () => {
+      if (closed) return;
+      entered = true;
+      // Already there after a reload, or Forward onto a closed panel's entry.
+      if (!onPanelEntry()) {
+        window.history.pushState({ ...window.history.state, [MARK]: true }, "");
+      }
+      window.addEventListener("popstate", onPop);
+    };
+    if (leaving) void leaving.then(enter);
+    else enter();
     return () => {
+      closed = true;
       window.removeEventListener("popstate", onPop);
-      if (onPanelEntry()) window.history.back();
+      if (entered && onPanelEntry()) leaveEntry();
     };
   }, [active, close]);
 }
