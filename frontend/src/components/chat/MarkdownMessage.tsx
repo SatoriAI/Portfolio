@@ -15,15 +15,13 @@ type MarkdownMessageProps = {
   streaming?: boolean;
 };
 
-/** The footnote (or its reference) an anchor names in its own reply, as every reply numbers from one. */
-const noteIn = (reply: Element | null, anchor: string) => {
-  try {
-    return reply?.querySelector(`#${CSS.escape(decodeURIComponent(anchor.slice(1)))}`) ?? null;
-  } catch {
-    // A stray "%" decodes to nothing, and names no footnote.
-    return null;
-  }
-};
+/**
+ * The footnote (or its reference) an anchor names in its own reply, as every
+ * reply numbers from one. The renderer writes the id as it writes the anchor,
+ * any "ź" in the label percent-encoded in both, so it is not decoded.
+ */
+const noteIn = (reply: Element | null, anchor: string) =>
+  reply?.querySelector(`#${CSS.escape(anchor.slice(1))}`) ?? null;
 
 /**
  * A link to the site itself moves the page behind the chat. Beside the page
