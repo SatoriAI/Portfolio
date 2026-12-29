@@ -49,6 +49,7 @@ const en = {
     inputPlaceholder: "Ask Vex about Dawid",
     // The text box's accessible name; the placeholder is only a hint.
     inputLabel: "Message to Vex",
+    toLatest: "Scroll to the latest message",
     starters: ["What's his experience with Kubernetes?", "Tell me about his PhD research"],
     // Under the starters while the chat is empty. The 24 months is the
     // backend's VEX_CONVERSATION_RETENTION_DAYS; change the two together.

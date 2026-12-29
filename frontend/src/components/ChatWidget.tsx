@@ -1,8 +1,18 @@
 import React, { lazy, Suspense, useEffect, useId, useReducer, useRef, useState } from "react";
-import { AlertCircle, Bot, MessageSquare, Send, Square, Trash2, User } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDown,
+  Bot,
+  MessageSquare,
+  Send,
+  Square,
+  Trash2,
+  User,
+} from "lucide-react";
 
 import { BrandSymbol } from "@/components/brand/BrandLogo";
 import MessageActions from "@/components/chat/MessageActions";
+import { ReplyLinksContext } from "@/components/chat/replyLinks";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -11,11 +21,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { EMAIL } from "@/config/contact";
 import { endpoints } from "@/config/endpoints";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useLatest } from "@/hooks/use-latest";
 import { useMediaQuery, usePrefersReducedMotion } from "@/hooks/use-media-query";
 import { apiFetch } from "@/lib/apiClient";
 import { copyText } from "@/lib/clipboard";
+import { followsAfterScroll, type ScrollPosition } from "@/lib/followScroll";
 import { matchesMedia, MEDIA } from "@/lib/media";
+import { isOnScreenKeyboardUp } from "@/lib/onScreenKeyboard";
 import { markdownToPlainText } from "@/lib/text";
 import {
   type ChatMessage,
@@ -143,9 +156,28 @@ const ChatWidget = ({
   // A paste the length limit cut short, said once beside the counter.
   const [pasteCut, setPasteCut] = useState(false);
   const csrfTokenRef = useRef<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
   const initialScrollDoneRef = useRef(false);
+  // Whether the chat keeps its newest text in view: until the reader scrolls
+  // up, and again once they are back at the end or ask something.
+  const [following, setFollowing] = useState(true);
+  const followingRef = useLatest(following);
+  // A finger on the conversation: the chat's own scroll waits for it to lift,
+  // or each chunk of a reply would take the page out from under it.
+  const [touching, setTouching] = useState(false);
+  // Those fingers, by their identifiers: one elsewhere on the screen is not
+  // the conversation's to wait for.
+  const fingersRef = useRef(new Set<number>());
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const lastPositionRef = useRef<ScrollPosition>({
+    scrollTop: 0,
+    scrollHeight: 0,
+    clientHeight: 0,
+  });
+
+  // Below sm the panel covers the page, so Back closes it, as it would a page.
+  useBackToClose(isOpen && !wideScreen, onClose);
 
   // A key the backend turned away (left over from an older format, or edited)
   // is dropped, so the next question starts a new conversation instead of
@@ -175,38 +207,158 @@ const ChatWidget = ({
     if (run === hydration.current) dispatch({ type: "hydrated", stored });
   };
 
+  // Following a link out of a reply is not giving the reply up: it goes on
+  // behind the page, and the conversation is there, as it is, on the next open.
+  const leftByLinkRef = useRef(false);
+  const handleFollowLink = (event: React.MouseEvent) => {
+    // The panel is sliding out and has given its history entry back, so the
+    // link would replace the page's own. A second tap counts for nothing.
+    if (!isOpen) {
+      event.preventDefault();
+      return;
+    }
+    leftByLinkRef.current = true;
+    onClose();
+  };
+
   // Body scroll locking is handled by the Dialog while it is open.
   useEffect(() => {
     if (!isOpen) return;
 
     // Ensure the first scroll after opening is instant (no animation)
     initialScrollDoneRef.current = false;
+    setFollowing(true);
+    setTouching(false);
+    fingersRef.current.clear();
 
-    // Every open reloads the history (the server keeps only finished answers,
+    // Left by a link, the conversation is still the one on screen; a history
+    // read now could miss a reply that finishes meanwhile, and replace it.
+    // Any other open reloads the history (the server keeps only finished answers,
     // so one cut off by closing is gone, question and all), and a question
     // asked or handed over meanwhile waits for it in the queue: sent first, it
     // would be overwritten by the history arriving after it.
-    hydrateMessagesIfNeeded();
+    if (!chat.hydrated) hydrateMessagesIfNeeded();
     // Closing abandons the reply in flight (the answer effect aborts its
     // request) and marks the history stale for the next open.
-    return () => dispatch({ type: "close" });
+    return () => {
+      if (leftByLinkRef.current) leftByLinkRef.current = false;
+      else dispatch({ type: "close" });
+    };
   }, [isOpen]);
 
-  // Scroll to bottom on open and on any message or loading change
+  // Scroll to bottom on open and on any message or loading change, unless the
+  // reader has scrolled up to read: then the "latest" button takes them down.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !viewport || !following || touching) return;
     // Defer to let DOM render
     const id = requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({
-        // An inline behavior overrides the CSS reduced-motion rule, so the
-        // preference has to be checked here too.
-        behavior: initialScrollDoneRef.current && !prefersReducedMotion ? "smooth" : "auto",
-        block: "end",
+      // To the scroller's own end, as the reader and a resize take it: an
+      // element at the end of the log stops short of it, and going there from
+      // the end would look like the reader scrolling up.
+      viewport.scrollTo({
+        top: viewport.scrollHeight,
+        // Spelled out, as "auto" would follow the CSS scroll-behavior.
+        behavior: initialScrollDoneRef.current && !prefersReducedMotion ? "smooth" : "instant",
       });
       if (!initialScrollDoneRef.current) initialScrollDoneRef.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, [isOpen, messages, isLoading, isStreaming, prefersReducedMotion]);
+  }, [
+    isOpen,
+    viewport,
+    messages,
+    isLoading,
+    isStreaming,
+    following,
+    touching,
+    prefersReducedMotion,
+  ]);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const { currentTarget, target } = event;
+    for (const { identifier } of Array.from(event.changedTouches))
+      fingersRef.current.add(identifier);
+    setTouching(true);
+    // Stops a scroll of the chat's own that is still on its way.
+    currentTarget.scrollTo({ top: currentTarget.scrollTop, behavior: "instant" });
+    // On the element touched, which hears the finger lift even if a chunk has
+    // redrawn the reply and taken it out of the page.
+    const lifted = (end: Event) => {
+      const { changedTouches, targetTouches } = end as TouchEvent;
+      for (const { identifier } of Array.from(changedTouches))
+        fingersRef.current.delete(identifier);
+      if (targetTouches.length === 0) {
+        target.removeEventListener("touchend", lifted);
+        target.removeEventListener("touchcancel", lifted);
+      }
+      if (fingersRef.current.size === 0) setTouching(false);
+    };
+    target.addEventListener("touchend", lifted);
+    target.addEventListener("touchcancel", lifted);
+  };
+
+  // A wheel turned up lets go at once, before the next chunk can undo it. With
+  // Ctrl, as a trackpad's pinch also arrives, it zooms and scrolls nothing;
+  // with Shift, or mostly sideways, it moves a table or a line of code.
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    const { currentTarget, deltaX, deltaY, ctrlKey, shiftKey } = event;
+    const up = deltaY < 0 && Math.abs(deltaY) > Math.abs(deltaX) && !ctrlKey && !shiftKey;
+    if (up && currentTarget.scrollTop > 0) setFollowing(false);
+  };
+
+  // To a footnote or back: the reader's own move, which lets go of the end
+  // before the chat's next scroll can undo it, unless it leads there.
+  const handleGoTo = (element: Element) => {
+    element.scrollIntoView({ block: "nearest" });
+    if (!viewport) return;
+    const current = readPosition(viewport);
+    setFollowing(followsAfterScroll(false, current, current));
+  };
+
+  const readPosition = (element: HTMLElement): ScrollPosition => {
+    const { scrollTop, scrollHeight, clientHeight } = element;
+    return { scrollTop, scrollHeight, clientHeight };
+  };
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const previous = lastPositionRef.current;
+    const current = readPosition(event.currentTarget);
+    lastPositionRef.current = current;
+    setFollowing((now) => followsAfterScroll(now, previous, current));
+  };
+
+  // A resized panel (a turned phone, a composer grown by a line) keeps the
+  // end in view if it was, and where that leaves it is not the reader's scroll.
+  useEffect(() => {
+    if (!viewport) return;
+    const resized = new ResizeObserver(() => {
+      if (followingRef.current)
+        viewport.scrollTo({ top: viewport.scrollHeight, behavior: "instant" });
+      const current = readPosition(viewport);
+      lastPositionRef.current = current;
+      // With room for the whole conversation, the reader is at its end.
+      setFollowing((now) => followsAfterScroll(now, current, current));
+    });
+    resized.observe(viewport);
+    return () => resized.disconnect();
+  }, [viewport, followingRef]);
+
+  const handleToLatest = () => {
+    setFollowing(true);
+    // The button goes, so focus moves on; a message being written keeps it,
+    // and the keyboard with it.
+    if (document.activeElement !== textareaRef.current) settleFocus();
+  };
+
+  // Where focus goes from a control the conversation replaces: the composer,
+  // or, where that would bring up the on-screen keyboard, the conversation,
+  // which also puts away a keyboard that is up, so the reply has the room.
+  // Typing on a tablet's hardware keyboard brings none up, and stays put.
+  const settleFocus = () => {
+    const typing = document.activeElement === textareaRef.current && !isOnScreenKeyboardUp();
+    if (typing || matchesMedia(MEDIA.finePointer)) textareaRef.current?.focus();
+    else logRef.current?.focus({ preventScroll: true });
+  };
 
   // The session key, from the question POST that precedes every stream. A
   // stored key the backend refuses is replaced, once: the question goes again
@@ -295,6 +447,8 @@ const ChatWidget = ({
   const activeContext = chat.active?.context;
   useEffect(() => {
     if (turn === undefined || activeQuestion === undefined) return;
+    // The reader asked: their question and its answer come into view.
+    setFollowing(true);
     const controller = new AbortController();
     void answerRef.current(
       { question: activeQuestion, context: activeContext },
@@ -310,9 +464,7 @@ const ChatWidget = ({
     dispatch({ type: "ask", question });
     setInputValue("");
     setPasteCut(false);
-    // Focus stays in the composer, also when the question came from a starter
-    // button, which the conversation replaces.
-    textareaRef.current?.focus();
+    settleFocus();
     // Reset textarea height back to a single line
     requestAnimationFrame(() => {
       const el = textareaRef.current;
@@ -336,6 +488,7 @@ const ChatWidget = ({
     // A history load still in flight belongs to the forgotten conversation.
     hydration.current++;
     dispatch({ type: "clear" });
+    setFollowing(true);
     forgetSession();
     // At the top: the default corner is where the chat's composer sits.
     notify.success(t.chat.clear, { position: "top-center" });
@@ -566,130 +719,146 @@ const ChatWidget = ({
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col">
-            <ScrollArea className="flex-1 p-4">
+            {/* The content is a flex item, which would grow with a table or a
+              line of code and be clipped; held to the panel's width, each wide
+              thing scrolls or wraps in its bubble. */}
+            <ScrollArea
+              className="min-h-0 flex-1 p-4 [&_[data-radix-scroll-area-content]]:min-w-0"
+              viewportProps={{
+                ref: setViewport,
+                onScroll: handleScroll,
+                onTouchStart: handleTouchStart,
+                onWheel: handleWheel,
+              }}
+            >
               {showEmptyState ? emptyState : aiNotice(false)}
               {/* The conversation is a log, but a silent one: streamed in word
                 by word, it would be read out word by word. A finished reply is
                 read once by the status region below; a failure by its alert. */}
               <div
+                ref={logRef}
+                tabIndex={-1}
                 role="log"
                 aria-live="off"
                 aria-label={t.chat.conversation}
-                className="space-y-4"
+                className="space-y-4 outline-none"
               >
-                {messages.map((message) => {
-                  const bubble = (
-                    <div
-                      className={`prose prose-sm rounded-xl px-4 prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
-                        message.isUser
-                          ? "prose-invert max-w-[85%] bg-chosen py-2 text-chosen-foreground"
-                          : message.error
-                            ? "border border-destructive/40 bg-blush py-2 text-foreground"
-                            : "border border-border bg-lavender/40 py-2 text-foreground"
-                      }`}
-                    >
-                      {message.isUser ? (
-                        <p className="not-prose m-0 whitespace-pre-wrap break-words text-sm leading-6">
-                          {message.text}
-                        </p>
-                      ) : message.noAnswer ? (
-                        <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
-                          {t.chat.noAnswer}
-                        </p>
-                      ) : message.error ? (
-                        <p
-                          role="alert"
-                          className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
-                        >
-                          <AlertCircle
-                            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
-                            <ContactFallback sentence={t.chat.errorFallback} />
-                          </span>
-                        </p>
-                      ) : message.stopped && !message.text ? (
-                        <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
-                          {t.chat.stopped}
-                        </p>
-                      ) : (
-                        <>
-                          <MarkdownBoundary
-                            fallback={
-                              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                                {message.text}
-                              </p>
-                            }
-                            resetKey={`${message.id}:${message.text.length}`}
+                <ReplyLinksContext.Provider value={{ leave: handleFollowLink, goTo: handleGoTo }}>
+                  {messages.map((message) => {
+                    // The widths are important: .prose sets max-w-none over them.
+                    const bubble = (
+                      <div
+                        className={`prose prose-sm min-w-0 rounded-xl px-4 [overflow-wrap:anywhere] prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
+                          message.isUser
+                            ? "prose-invert !max-w-[85%] bg-chosen py-2 text-chosen-foreground"
+                            : message.error
+                              ? "!max-w-full border border-destructive/40 bg-blush py-2 text-foreground"
+                              : "!max-w-full border border-border bg-lavender/40 py-2 text-foreground"
+                        }`}
+                      >
+                        {message.isUser ? (
+                          <p className="not-prose m-0 whitespace-pre-wrap text-sm leading-6">
+                            {message.text}
+                          </p>
+                        ) : message.noAnswer ? (
+                          <p className="not-prose m-0 text-sm leading-relaxed text-muted-foreground">
+                            {t.chat.noAnswer}
+                          </p>
+                        ) : message.error ? (
+                          <p
+                            role="alert"
+                            className="not-prose m-0 flex items-start gap-2 text-sm leading-relaxed"
                           >
-                            <Suspense
+                            <AlertCircle
+                              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <span className="font-medium">{t.chat.errors[message.error]}</span>{" "}
+                              <ContactFallback sentence={t.chat.errorFallback} />
+                            </span>
+                          </p>
+                        ) : message.stopped && !message.text ? (
+                          <p className="not-prose m-0 font-mono text-meta text-muted-foreground">
+                            {t.chat.stopped}
+                          </p>
+                        ) : (
+                          <>
+                            <MarkdownBoundary
                               fallback={
                                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                                   {message.text}
                                 </p>
                               }
+                              resetKey={`${message.id}:${message.text.length}`}
                             >
-                              <MarkdownMessage
-                                text={message.text}
-                                streaming={message.id === chat.replyId}
-                              />
-                            </Suspense>
-                          </MarkdownBoundary>
-                          {(message.stopped || message.truncated) && (
-                            <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
-                              {message.stopped ? t.chat.stopped : t.chat.truncated}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  );
+                              <Suspense
+                                fallback={
+                                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                                    {message.text}
+                                  </p>
+                                }
+                              >
+                                <MarkdownMessage
+                                  text={message.text}
+                                  streaming={message.id === chat.replyId}
+                                />
+                              </Suspense>
+                            </MarkdownBoundary>
+                            {(message.stopped || message.truncated) && (
+                              <p className="not-prose mb-0 mt-2 font-mono text-meta text-muted-foreground">
+                                {message.stopped ? t.chat.stopped : t.chat.truncated}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
 
-                  return message.isUser ? (
-                    <div key={message.id} className="flex justify-end gap-3">
-                      {bubble}
-                      <div
-                        aria-hidden="true"
-                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
-                      >
-                        <User className="h-4 w-4" />
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={message.id} className="group/message flex justify-start gap-3">
-                      <div
-                        aria-hidden="true"
-                        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
-                      >
-                        <Bot className="h-4 w-4" />
-                      </div>
-                      <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                    return message.isUser ? (
+                      <div key={message.id} className="flex justify-end gap-3">
                         {bubble}
-                        <MessageActions
-                          message={message}
-                          finished={
-                            message.id !== chat.replyId &&
-                            !message.error &&
-                            !message.noAnswer &&
-                            !message.stopped &&
-                            !message.incomplete
-                          }
-                          canRetry={
-                            retryQuestion !== null && message === messages[messages.length - 1]
-                          }
-                          onRetry={handleRetry}
-                          canContinue={message === continuable}
-                          onContinue={handleContinue}
-                          onCopy={handleCopy}
-                          onRate={(value) => handleRate(message, value)}
-                          labels={t.chat}
-                        />
+                        <div
+                          aria-hidden="true"
+                          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-chosen text-chosen-foreground"
+                        >
+                          <User className="h-4 w-4" />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    ) : (
+                      <div key={message.id} className="group/message flex justify-start gap-3">
+                        <div
+                          aria-hidden="true"
+                          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-iris text-primary-foreground"
+                        >
+                          <Bot className="h-4 w-4" />
+                        </div>
+                        <div className="flex min-w-0 max-w-[85%] flex-col items-start gap-0.5">
+                          {bubble}
+                          <MessageActions
+                            message={message}
+                            finished={
+                              message.id !== chat.replyId &&
+                              !message.error &&
+                              !message.noAnswer &&
+                              !message.stopped &&
+                              !message.incomplete
+                            }
+                            canRetry={
+                              retryQuestion !== null && message === messages[messages.length - 1]
+                            }
+                            onRetry={handleRetry}
+                            canContinue={message === continuable}
+                            onContinue={handleContinue}
+                            onCopy={handleCopy}
+                            onRate={(value) => handleRate(message, value)}
+                            labels={t.chat}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </ReplyLinksContext.Provider>
               </div>
               {isLoading && (
                 <div className="mt-4 flex gap-3" role="status" aria-label={t.chat.typing}>
@@ -708,7 +877,6 @@ const ChatWidget = ({
                   </div>
                 </div>
               )}
-              <div ref={bottomRef} />
             </ScrollArea>
             <div role="status" className="sr-only">
               {announcement}
@@ -717,7 +885,20 @@ const ChatWidget = ({
               {notice}
             </div>
 
-            <div className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="relative border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              {!following && !showEmptyState && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  // Pressing it takes no focus from the composer.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={handleToLatest}
+                  aria-label={t.chat.toLatest}
+                  className="absolute bottom-full left-1/2 mb-3 -translate-x-1/2 shadow-lift motion-safe:active:-translate-x-1/2"
+                >
+                  <ArrowDown aria-hidden="true" />
+                </Button>
+              )}
               {/* One layout at any length: the text grows upward and the
                 button keeps its corner, so nothing jumps at the second line.
                 Focus is the field's own 2px iris edge; the caret marks it. */}

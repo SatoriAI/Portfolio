@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
+import { leaveStalePanelEntry } from "@/hooks/use-back-to-close";
 import { renderAfresh } from "@/hooks/use-hydrated";
 import { languageBasename, languageOf, stripLanguage } from "@/lib/locale";
 import { createQueryClient } from "@/lib/queries";
@@ -12,6 +13,8 @@ import { loadCopy } from "@/utils/translations";
 import App, { AppRoutes } from "./App.tsx";
 
 import "./index.css";
+
+leaveStalePanelEntry();
 
 // public/boot.js has already set the theme, and sent a reader of Polish from
 // the English home page to /pl, before this bundle was fetched.

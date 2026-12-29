@@ -3,8 +3,8 @@ import { stripLanguage } from "./locale";
 /**
  * The path within the site a link points to, or null when it leaves the site.
  * Vex writes site links as paths ("/research", "/#projects"), but an answer
- * may also spell out the site's own address; both stay in the same tab, so
- * the chat stays open while the page behind it changes. The path comes
+ * may also spell out the site's own address; both stay in the same tab and
+ * change the page behind the chat. The path comes
  * without a language prefix, for the router, whose basename adds the
  * reader's own: a link to /pl/research read on an English page opens
  * /research, and never /pl/pl/research on a Polish one.
