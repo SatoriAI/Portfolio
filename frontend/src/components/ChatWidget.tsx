@@ -156,7 +156,6 @@ const ChatWidget = ({
   // A paste the length limit cut short, said once beside the counter.
   const [pasteCut, setPasteCut] = useState(false);
   const csrfTokenRef = useRef<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const initialScrollDoneRef = useRef(false);
@@ -164,6 +163,9 @@ const ChatWidget = ({
   // up, and again once they are back at the end or ask something.
   const [following, setFollowing] = useState(true);
   const followingRef = useLatest(following);
+  // A finger on the conversation: the chat's own scroll waits for it to lift,
+  // or each chunk of a reply would take the page out from under it.
+  const [touching, setTouching] = useState(false);
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const lastPositionRef = useRef<ScrollPosition>({
     scrollTop: 0,
@@ -217,6 +219,9 @@ const ChatWidget = ({
     // Ensure the first scroll after opening is instant (no animation)
     initialScrollDoneRef.current = false;
     setFollowing(true);
+    setTouching(false);
+    // A second tap on a link, as the panel slid out, may have set it again.
+    leftByLinkRef.current = false;
 
     // Left by a link, the conversation is still the one on screen; a history
     // read now could miss a reply that finishes meanwhile, and replace it.
@@ -236,19 +241,51 @@ const ChatWidget = ({
   // Scroll to bottom on open and on any message or loading change, unless the
   // reader has scrolled up to read: then the "latest" button takes them down.
   useEffect(() => {
-    if (!isOpen || !following) return;
+    if (!isOpen || !viewport || !following || touching) return;
     // Defer to let DOM render
     const id = requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({
-        // An inline behavior overrides the CSS reduced-motion rule, so the
-        // preference has to be checked here too.
-        behavior: initialScrollDoneRef.current && !prefersReducedMotion ? "smooth" : "auto",
-        block: "end",
+      // To the scroller's own end, as the reader and a resize take it: an
+      // element at the end of the log stops short of it, and going there from
+      // the end would look like the reader scrolling up.
+      viewport.scrollTo({
+        top: viewport.scrollHeight,
+        // Spelled out, as "auto" would follow the CSS scroll-behavior.
+        behavior: initialScrollDoneRef.current && !prefersReducedMotion ? "smooth" : "instant",
       });
       if (!initialScrollDoneRef.current) initialScrollDoneRef.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, [isOpen, messages, isLoading, isStreaming, following, prefersReducedMotion]);
+  }, [
+    isOpen,
+    viewport,
+    messages,
+    isLoading,
+    isStreaming,
+    following,
+    touching,
+    prefersReducedMotion,
+  ]);
+
+  const handleTouchStart = ({ currentTarget, target }: React.TouchEvent<HTMLDivElement>) => {
+    setTouching(true);
+    // Stops a scroll of the chat's own that is still on its way.
+    currentTarget.scrollTo({ top: currentTarget.scrollTop, behavior: "instant" });
+    // On the element touched, which hears the finger lift even if a chunk has
+    // redrawn the reply and taken it out of the page.
+    const lifted = (event: Event) => {
+      if ((event as TouchEvent).touches.length > 0) return;
+      target.removeEventListener("touchend", lifted);
+      target.removeEventListener("touchcancel", lifted);
+      setTouching(false);
+    };
+    target.addEventListener("touchend", lifted);
+    target.addEventListener("touchcancel", lifted);
+  };
+
+  // A wheel turned up lets go at once, before the next chunk can undo it.
+  const handleWheel = ({ currentTarget, deltaY }: React.WheelEvent<HTMLDivElement>) => {
+    if (deltaY < 0 && currentTarget.scrollTop > 0) setFollowing(false);
+  };
 
   const readPosition = (element: HTMLElement): ScrollPosition => {
     const { scrollTop, scrollHeight, clientHeight } = element;
@@ -269,7 +306,10 @@ const ChatWidget = ({
     const resized = new ResizeObserver(() => {
       if (followingRef.current)
         viewport.scrollTo({ top: viewport.scrollHeight, behavior: "instant" });
-      lastPositionRef.current = readPosition(viewport);
+      const current = readPosition(viewport);
+      lastPositionRef.current = current;
+      // With room for the whole conversation, the reader is at its end.
+      setFollowing((now) => followsAfterScroll(now, current, current));
     });
     resized.observe(viewport);
     return () => resized.disconnect();
@@ -655,7 +695,12 @@ const ChatWidget = ({
               thing scrolls or wraps in its bubble. */}
             <ScrollArea
               className="min-h-0 flex-1 p-4 [&_[data-radix-scroll-area-content]]:min-w-0"
-              viewportProps={{ ref: setViewport, onScroll: handleScroll }}
+              viewportProps={{
+                ref: setViewport,
+                onScroll: handleScroll,
+                onTouchStart: handleTouchStart,
+                onWheel: handleWheel,
+              }}
             >
               {showEmptyState ? emptyState : aiNotice(false)}
               {/* The conversation is a log, but a silent one: streamed in word
@@ -803,7 +848,6 @@ const ChatWidget = ({
                   </div>
                 </div>
               )}
-              <div ref={bottomRef} />
             </ScrollArea>
             <div role="status" className="sr-only">
               {announcement}

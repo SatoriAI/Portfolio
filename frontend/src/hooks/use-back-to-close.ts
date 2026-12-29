@@ -25,6 +25,15 @@ const leaveEntry = () => {
 };
 
 /**
+ * Before the app starts: steps back out of a panel's entry that a reload left
+ * current. The panel comes back closed, and Back would otherwise go from the
+ * page to the same page.
+ */
+export const leaveStalePanelEntry = () => {
+  if (onPanelEntry()) leaveEntry();
+};
+
+/**
  * While `active`, the browser's Back closes the panel rather than leaving the
  * page: for a panel that covers the whole screen, where Back reads as "close".
  *
@@ -46,7 +55,7 @@ export function useBackToClose(active: boolean, onClose: () => void) {
     const enter = () => {
       if (closed) return;
       entered = true;
-      // Already there after a reload, or Forward onto a closed panel's entry.
+      // Already there after Forward onto a closed panel's entry.
       if (!onPanelEntry()) {
         window.history.pushState({ ...window.history.state, [MARK]: true }, "");
       }
