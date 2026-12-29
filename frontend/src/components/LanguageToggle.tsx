@@ -18,8 +18,8 @@ type LanguageToggleProps = {
 /**
  * Segmented EN / PL control; the marked segment is the active language.
  * Each segment is a link to this page's address in its language, which
- * loads afresh, and remembers the choice, so the home page never moves a
- * reader who has chosen (lib/locale.ts).
+ * loads afresh, and remembers the choice, so the home page opens in it
+ * next time (lib/locale.ts).
  */
 const LanguageToggle = ({ className }: LanguageToggleProps) => {
   const { language } = useSettings();

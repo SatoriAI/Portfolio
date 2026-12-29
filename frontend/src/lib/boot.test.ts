@@ -49,11 +49,20 @@ describe("boot.js, the language", () => {
     ]);
   });
 
-  it("keeps any choice made with the toggle, English included", () => {
-    for (const choice of ["en", "pl"]) {
-      const stored = { [LANGUAGE_CHOICE_KEY]: choice };
-      expect(boot({ languages: polish, stored }).replaced).toEqual([]);
+  it("keeps a reader who chose English with the toggle on the English home page", () => {
+    const stored = { [LANGUAGE_CHOICE_KEY]: "en" };
+    expect(boot({ languages: polish, stored }).replaced).toEqual([]);
+  });
+
+  it("sends a reader who chose Polish with the toggle to /pl, whatever the browser prefers", () => {
+    const stored = { [LANGUAGE_CHOICE_KEY]: "pl" };
+    for (const languages of [polish, ["en-US", "pl-PL"], ["de"]]) {
+      expect(boot({ languages, stored }).replaced).toEqual(["/pl"]);
     }
+    // The toggle is the later word than English under the old key.
+    expect(boot({ languages: polish, stored: { ...stored, language: "en" } }).replaced).toEqual([
+      "/pl",
+    ]);
   });
 
   it("counts English under the old language key as a choice, and nothing else there", () => {
@@ -66,6 +75,8 @@ describe("boot.js, the language", () => {
   it("never moves any other address, nor a browser that prefers another language", () => {
     for (const path of ["/research", "/workshop/heat", "/pl", "/nope"]) {
       expect(boot({ path, languages: polish }).replaced).toEqual([]);
+      const stored = { [LANGUAGE_CHOICE_KEY]: "pl" };
+      expect(boot({ path, languages: polish, stored }).replaced).toEqual([]);
     }
     for (const languages of [["en-US", "pl-PL"], ["de"], []]) {
       expect(boot({ languages }).replaced).toEqual([]);

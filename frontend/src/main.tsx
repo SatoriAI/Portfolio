@@ -13,7 +13,7 @@ import App, { AppRoutes } from "./App.tsx";
 
 import "./index.css";
 
-// public/boot.js has already set the theme, and sent a Polish reader new to
+// public/boot.js has already set the theme, and sent a reader of Polish from
 // the English home page to /pl, before this bundle was fetched.
 const language = languageOf(window.location.pathname);
 const queryClient = createQueryClient();
