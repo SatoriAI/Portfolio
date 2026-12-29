@@ -25,6 +25,21 @@ const leaveEntry = () => {
 };
 
 /**
+ * Going back from the panel's entry, the browser puts the page where it was
+ * when the panel opened, which is another place once the page has been laid
+ * out anew (a turned phone, data arriving). It does so just after popstate,
+ * so for the next frames the page is put back where it is now.
+ */
+const keepPagePlace = () => {
+  const { scrollX: left, scrollY: top } = window;
+  const put = () => window.scrollTo({ left, top, behavior: "instant" });
+  requestAnimationFrame(() => {
+    put();
+    requestAnimationFrame(put);
+  });
+};
+
+/**
  * Before the app starts: steps back out of a panel's entry that a reload left
  * current. The panel comes back closed, and Back would otherwise go from the
  * page to the same page.
@@ -48,7 +63,9 @@ export function useBackToClose(active: boolean, onClose: () => void) {
   useEffect(() => {
     if (!active) return;
     const onPop = () => {
-      if (!onPanelEntry()) close.current();
+      if (onPanelEntry()) return;
+      keepPagePlace();
+      close.current();
     };
     let closed = false;
     let entered = false;
@@ -66,7 +83,10 @@ export function useBackToClose(active: boolean, onClose: () => void) {
     return () => {
       closed = true;
       window.removeEventListener("popstate", onPop);
-      if (entered && onPanelEntry()) leaveEntry();
+      if (entered && onPanelEntry()) {
+        window.addEventListener("popstate", keepPagePlace, { once: true });
+        leaveEntry();
+      }
     };
   }, [active, close]);
 }

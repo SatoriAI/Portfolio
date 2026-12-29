@@ -11,8 +11,8 @@ import {
 } from "lucide-react";
 
 import { BrandSymbol } from "@/components/brand/BrandLogo";
-import { FollowLinkContext } from "@/components/chat/followLink";
 import MessageActions from "@/components/chat/MessageActions";
+import { ReplyLinksContext } from "@/components/chat/replyLinks";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -298,9 +298,21 @@ const ChatWidget = ({
   };
 
   // A wheel turned up lets go at once, before the next chunk can undo it. With
-  // Ctrl, as a trackpad's pinch also arrives, it zooms and scrolls nothing.
-  const handleWheel = ({ currentTarget, deltaY, ctrlKey }: React.WheelEvent<HTMLDivElement>) => {
-    if (!ctrlKey && deltaY < 0 && currentTarget.scrollTop > 0) setFollowing(false);
+  // Ctrl, as a trackpad's pinch also arrives, it zooms and scrolls nothing;
+  // with Shift, or mostly sideways, it moves a table or a line of code.
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    const { currentTarget, deltaX, deltaY, ctrlKey, shiftKey } = event;
+    const up = deltaY < 0 && Math.abs(deltaY) > Math.abs(deltaX) && !ctrlKey && !shiftKey;
+    if (up && currentTarget.scrollTop > 0) setFollowing(false);
+  };
+
+  // To a footnote or back: the reader's own move, which lets go of the end
+  // before the chat's next scroll can undo it, unless it leads there.
+  const handleGoTo = (element: Element) => {
+    element.scrollIntoView({ block: "nearest" });
+    if (!viewport) return;
+    const current = readPosition(viewport);
+    setFollowing(followsAfterScroll(false, current, current));
   };
 
   const readPosition = (element: HTMLElement): ScrollPosition => {
@@ -731,7 +743,7 @@ const ChatWidget = ({
                 aria-label={t.chat.conversation}
                 className="space-y-4 outline-none"
               >
-                <FollowLinkContext.Provider value={handleFollowLink}>
+                <ReplyLinksContext.Provider value={{ leave: handleFollowLink, goTo: handleGoTo }}>
                   {messages.map((message) => {
                     // The widths are important: .prose sets max-w-none over them.
                     const bubble = (
@@ -846,7 +858,7 @@ const ChatWidget = ({
                       </div>
                     );
                   })}
-                </FollowLinkContext.Provider>
+                </ReplyLinksContext.Provider>
               </div>
               {isLoading && (
                 <div className="mt-4 flex gap-3" role="status" aria-label={t.chat.typing}>
@@ -874,7 +886,7 @@ const ChatWidget = ({
             </div>
 
             <div className="relative border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              {!following && (
+              {!following && !showEmptyState && (
                 <Button
                   variant="outline"
                   size="icon"

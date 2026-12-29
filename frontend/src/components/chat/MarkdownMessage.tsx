@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 
-import { FollowLinkContext } from "@/components/chat/followLink";
+import { ReplyLinksContext } from "@/components/chat/replyLinks";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { internalPath } from "@/lib/internalLink";
 import { MEDIA } from "@/lib/media";
@@ -32,18 +32,18 @@ const noteIn = (reply: Element | null, anchor: string) => {
  * useBackToClose).
  */
 const SiteLink = ({ to, ...props }: ComponentPropsWithoutRef<"a"> & { to: string }) => {
-  const followLink = useContext(FollowLinkContext);
+  const { leave, goTo } = useContext(ReplyLinksContext);
   const coversPage = !useMediaQuery(MEDIA.sm);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // A footnote's number, or its way back: within the reply, at any width.
     const note = to.startsWith("#") ? noteIn(event.currentTarget.closest(".prose"), to) : null;
     if (note) {
       event.preventDefault();
-      note.scrollIntoView({ block: "nearest" });
+      goTo(note);
       return;
     }
     // A click that opens a new tab leaves this page as it is.
-    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) followLink(event);
+    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) leave(event);
   };
   return <Link {...props} to={to} replace={coversPage || undefined} onClick={onClick} />;
 };
