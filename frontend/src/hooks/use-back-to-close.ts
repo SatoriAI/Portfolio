@@ -8,9 +8,10 @@ const MARK = "panel";
 const onPanelEntry = () =>
   Boolean((window.history.state as Record<string, unknown> | null)?.[MARK]);
 
-// The router's number for the entry: the panel's is a copy of its page's, so
-// the two share it, and no other entry has it.
-const entryIndex = () => (window.history.state as { idx?: number } | null)?.idx;
+// The router's key for the entry, new with every push and replace: the panel's
+// is a copy of its page's, so only the two share it. The page the site was
+// opened on has none.
+const entryKey = () => (window.history.state as { key?: string } | null)?.key;
 
 // Set from taking a panel's entry out until the browser has gone back, which
 // it does later: a panel opened in between waits, or that late step back would
@@ -69,12 +70,12 @@ export function useBackToClose(active: boolean, onClose: () => void) {
     const onPop = () => {
       if (onPanelEntry()) return;
       // Several steps back is another page, whose place the browser restores.
-      if (entryIndex() === index) keepPagePlace();
+      if (entryKey() === key) keepPagePlace();
       close.current();
     };
     let closed = false;
     let entered = false;
-    let index: number | undefined;
+    let key: string | undefined;
     const enter = () => {
       if (closed) return;
       entered = true;
@@ -82,7 +83,7 @@ export function useBackToClose(active: boolean, onClose: () => void) {
       if (!onPanelEntry()) {
         window.history.pushState({ ...window.history.state, [MARK]: true }, "");
       }
-      index = entryIndex();
+      key = entryKey();
       window.addEventListener("popstate", onPop);
     };
     if (leaving) void leaving.then(enter);

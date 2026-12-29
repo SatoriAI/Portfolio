@@ -21,7 +21,7 @@ type MarkdownMessageProps = {
  * any "ź" in the label percent-encoded in both, so it is not decoded.
  */
 const noteIn = (reply: Element | null, anchor: string) =>
-  reply?.querySelector(`#${CSS.escape(anchor.slice(1))}`) ?? null;
+  Array.from(reply?.querySelectorAll("[id]") ?? []).find(({ id }) => id === anchor.slice(1));
 
 /**
  * A link to the site itself moves the page behind the chat. Beside the page
@@ -33,6 +33,8 @@ const SiteLink = ({ to, ...props }: ComponentPropsWithoutRef<"a"> & { to: string
   const { leave, goTo } = useContext(ReplyLinksContext);
   const coversPage = !useMediaQuery(MEDIA.sm);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    // A bare "#" leads nowhere.
+    if (to === "#") return event.preventDefault();
     // A footnote's number, or its way back: within the reply, at any width.
     const note = to.startsWith("#") ? noteIn(event.currentTarget.closest(".prose"), to) : null;
     if (note) {
