@@ -166,6 +166,9 @@ const ChatWidget = ({
   // A finger on the conversation: the chat's own scroll waits for it to lift,
   // or each chunk of a reply would take the page out from under it.
   const [touching, setTouching] = useState(false);
+  // Those fingers, by their identifiers: one elsewhere on the screen is not
+  // the conversation's to wait for.
+  const fingersRef = useRef(new Set<number>());
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const lastPositionRef = useRef<ScrollPosition>({
     scrollTop: 0,
@@ -207,7 +210,13 @@ const ChatWidget = ({
   // Following a link out of a reply is not giving the reply up: it goes on
   // behind the page, and the conversation is there, as it is, on the next open.
   const leftByLinkRef = useRef(false);
-  const handleFollowLink = () => {
+  const handleFollowLink = (event: React.MouseEvent) => {
+    // The panel is sliding out and has given its history entry back, so the
+    // link would replace the page's own. A second tap counts for nothing.
+    if (!isOpen) {
+      event.preventDefault();
+      return;
+    }
     leftByLinkRef.current = true;
     onClose();
   };
@@ -220,8 +229,7 @@ const ChatWidget = ({
     initialScrollDoneRef.current = false;
     setFollowing(true);
     setTouching(false);
-    // A second tap on a link, as the panel slid out, may have set it again.
-    leftByLinkRef.current = false;
+    fingersRef.current.clear();
 
     // Left by a link, the conversation is still the one on screen; a history
     // read now could miss a reply that finishes meanwhile, and replace it.
@@ -266,25 +274,33 @@ const ChatWidget = ({
     prefersReducedMotion,
   ]);
 
-  const handleTouchStart = ({ currentTarget, target }: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const { currentTarget, target } = event;
+    for (const { identifier } of Array.from(event.changedTouches))
+      fingersRef.current.add(identifier);
     setTouching(true);
     // Stops a scroll of the chat's own that is still on its way.
     currentTarget.scrollTo({ top: currentTarget.scrollTop, behavior: "instant" });
     // On the element touched, which hears the finger lift even if a chunk has
     // redrawn the reply and taken it out of the page.
-    const lifted = (event: Event) => {
-      if ((event as TouchEvent).touches.length > 0) return;
-      target.removeEventListener("touchend", lifted);
-      target.removeEventListener("touchcancel", lifted);
-      setTouching(false);
+    const lifted = (end: Event) => {
+      const { changedTouches, targetTouches } = end as TouchEvent;
+      for (const { identifier } of Array.from(changedTouches))
+        fingersRef.current.delete(identifier);
+      if (targetTouches.length === 0) {
+        target.removeEventListener("touchend", lifted);
+        target.removeEventListener("touchcancel", lifted);
+      }
+      if (fingersRef.current.size === 0) setTouching(false);
     };
     target.addEventListener("touchend", lifted);
     target.addEventListener("touchcancel", lifted);
   };
 
-  // A wheel turned up lets go at once, before the next chunk can undo it.
-  const handleWheel = ({ currentTarget, deltaY }: React.WheelEvent<HTMLDivElement>) => {
-    if (deltaY < 0 && currentTarget.scrollTop > 0) setFollowing(false);
+  // A wheel turned up lets go at once, before the next chunk can undo it. With
+  // Ctrl, as a trackpad's pinch also arrives, it zooms and scrolls nothing.
+  const handleWheel = ({ currentTarget, deltaY, ctrlKey }: React.WheelEvent<HTMLDivElement>) => {
+    if (!ctrlKey && deltaY < 0 && currentTarget.scrollTop > 0) setFollowing(false);
   };
 
   const readPosition = (element: HTMLElement): ScrollPosition => {
@@ -317,8 +333,9 @@ const ChatWidget = ({
 
   const handleToLatest = () => {
     setFollowing(true);
-    // The button goes, so focus moves on.
-    settleFocus();
+    // The button goes, so focus moves on; a message being written keeps it,
+    // and the keyboard with it.
+    if (document.activeElement !== textareaRef.current) settleFocus();
   };
 
   // Where focus goes from a control the conversation replaces: the composer,
@@ -861,6 +878,8 @@ const ChatWidget = ({
                 <Button
                   variant="outline"
                   size="icon"
+                  // Pressing it takes no focus from the composer.
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={handleToLatest}
                   aria-label={t.chat.toLatest}
                   className="absolute bottom-full left-1/2 mb-3 -translate-x-1/2 shadow-lift motion-safe:active:-translate-x-1/2"

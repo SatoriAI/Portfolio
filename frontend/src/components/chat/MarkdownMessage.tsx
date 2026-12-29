@@ -15,6 +15,16 @@ type MarkdownMessageProps = {
   streaming?: boolean;
 };
 
+/** The footnote (or its reference) an anchor names in its own reply, as every reply numbers from one. */
+const noteIn = (reply: Element | null, anchor: string) => {
+  try {
+    return reply?.querySelector(`#${CSS.escape(decodeURIComponent(anchor.slice(1)))}`) ?? null;
+  } catch {
+    // A stray "%" decodes to nothing, and names no footnote.
+    return null;
+  }
+};
+
 /**
  * A link to the site itself moves the page behind the chat. Beside the page
  * the chat stays open; on a phone it covers the page, so it closes to show
@@ -24,9 +34,16 @@ type MarkdownMessageProps = {
 const SiteLink = ({ to, ...props }: ComponentPropsWithoutRef<"a"> & { to: string }) => {
   const followLink = useContext(FollowLinkContext);
   const coversPage = !useMediaQuery(MEDIA.sm);
-  const onClick = (event: MouseEvent) => {
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    // A footnote's number, or its way back: within the reply, at any width.
+    const note = to.startsWith("#") ? noteIn(event.currentTarget.closest(".prose"), to) : null;
+    if (note) {
+      event.preventDefault();
+      note.scrollIntoView({ block: "nearest" });
+      return;
+    }
     // A click that opens a new tab leaves this page as it is.
-    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) followLink();
+    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) followLink(event);
   };
   return <Link {...props} to={to} replace={coversPage || undefined} onClick={onClick} />;
 };
