@@ -16,10 +16,18 @@ const boot = ({
   stored = {} as Record<string, string>,
   dark = false,
   storageThrows = false,
+  referrer = "",
+  navigation = "navigate" as string | null,
 } = {}) => {
-  const { pathname, search, hash } = new URL(path, "https://www.dawidhanrahan.com");
+  const { origin, pathname, search, hash } = new URL(path, "https://www.dawidhanrahan.com");
   const replaced: string[] = [];
-  const location = { pathname, search, hash, replace: (url: string) => void replaced.push(url) };
+  const location = {
+    origin,
+    pathname,
+    search,
+    hash,
+    replace: (url: string) => void replaced.push(url),
+  };
   const localStorage = {
     getItem: (key: string) => {
       if (storageThrows) throw new Error("blocked");
@@ -27,15 +35,18 @@ const boot = ({
     },
   };
   const navigator = { languages, language: languages[0] };
-  const document = { documentElement: { dataset: {} as Record<string, string> } };
+  const document = { referrer, documentElement: { dataset: {} as Record<string, string> } };
+  const performance = { getEntriesByType: () => (navigation ? [{ type: navigation }] : []) };
   const matchMedia = () => ({ matches: dark });
-  new Function("location", "localStorage", "navigator", "document", "matchMedia", source)(
-    location,
-    localStorage,
-    navigator,
-    document,
-    matchMedia,
-  );
+  new Function(
+    "location",
+    "localStorage",
+    "navigator",
+    "document",
+    "matchMedia",
+    "performance",
+    source,
+  )(location, localStorage, navigator, document, matchMedia, performance);
   return { replaced, theme: document.documentElement.dataset.theme };
 };
 
@@ -49,11 +60,20 @@ describe("boot.js, the language", () => {
     ]);
   });
 
-  it("keeps any choice made with the toggle, English included", () => {
-    for (const choice of ["en", "pl"]) {
-      const stored = { [LANGUAGE_CHOICE_KEY]: choice };
-      expect(boot({ languages: polish, stored }).replaced).toEqual([]);
+  it("keeps a reader who chose English with the toggle on the English home page", () => {
+    const stored = { [LANGUAGE_CHOICE_KEY]: "en" };
+    expect(boot({ languages: polish, stored }).replaced).toEqual([]);
+  });
+
+  it("sends a reader who chose Polish with the toggle to /pl, whatever the browser prefers", () => {
+    const stored = { [LANGUAGE_CHOICE_KEY]: "pl" };
+    for (const languages of [polish, ["en-US", "pl-PL"], ["de"]]) {
+      expect(boot({ languages, stored }).replaced).toEqual(["/pl"]);
     }
+    // The toggle is the later word than English under the old key.
+    expect(boot({ languages: polish, stored: { ...stored, language: "en" } }).replaced).toEqual([
+      "/pl",
+    ]);
   });
 
   it("counts English under the old language key as a choice, and nothing else there", () => {
@@ -63,9 +83,28 @@ describe("boot.js, the language", () => {
     expect(boot({ languages: polish, stored: { language: "pl" } }).replaced).toEqual(["/pl"]);
   });
 
+  it("moves only an arrival: not a link from the site, nor Back, Forward or a reload", () => {
+    for (const stored of [{}, { [LANGUAGE_CHOICE_KEY]: "pl" }]) {
+      const reader = { languages: polish, stored };
+      const site = "https://www.dawidhanrahan.com";
+      expect(boot({ ...reader, referrer: `${site}/pl` }).replaced).toEqual([]);
+      for (const navigation of ["back_forward", "reload"]) {
+        expect(boot({ ...reader, navigation }).replaced).toEqual([]);
+      }
+      // From elsewhere, a host merely starting like ours included, or in a
+      // browser that does not say how it got here.
+      for (const referrer of ["https://www.google.com/", `${site}.example/`]) {
+        expect(boot({ ...reader, referrer }).replaced).toEqual(["/pl"]);
+      }
+      expect(boot({ ...reader, navigation: null }).replaced).toEqual(["/pl"]);
+    }
+  });
+
   it("never moves any other address, nor a browser that prefers another language", () => {
     for (const path of ["/research", "/workshop/heat", "/pl", "/nope"]) {
       expect(boot({ path, languages: polish }).replaced).toEqual([]);
+      const stored = { [LANGUAGE_CHOICE_KEY]: "pl" };
+      expect(boot({ path, languages: polish, stored }).replaced).toEqual([]);
     }
     for (const languages of [["en-US", "pl-PL"], ["de"], []]) {
       expect(boot({ languages }).replaced).toEqual([]);

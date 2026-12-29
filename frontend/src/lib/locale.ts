@@ -41,8 +41,8 @@ export const localizedPath = (language: Language, path: string) => {
  * A reader's explicit choice of language, made with the toggle. Kept apart
  * from the `language` key the site used to write on every visit, which
  * mostly cannot tell a choice from a default (public/boot.js reads the one
- * case it can). boot.js reads this key, by this name, to leave a reader who
- * has chosen where they are.
+ * case it can). boot.js reads this key, by this name, to open the home page
+ * in the language chosen.
  */
 export const LANGUAGE_CHOICE_KEY = "languageChoice";
 

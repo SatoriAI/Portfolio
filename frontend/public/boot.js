@@ -20,11 +20,11 @@
   }
   document.documentElement.dataset.theme = theme;
 
-  // A reader opening the English home page who has never chosen a language
-  // with the toggle (src/lib/locale.ts keeps that choice) and whose browser
-  // prefers Polish goes to /pl, before the bundle is even fetched. No other
-  // address ever moves, and a crawler asks in English, so it reads the page
-  // it requested.
+  // A reader opening the English home page goes to /pl, before the bundle is
+  // even fetched, if they chose Polish with the toggle (src/lib/locale.ts
+  // keeps that choice), or never chose and their browser prefers Polish. No
+  // other address ever moves, and a crawler asks in English, so it reads the
+  // page it requested.
   var choice = stored("languageChoice");
   var languages =
     navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
@@ -33,12 +33,18 @@
   // language until the toggle changed it; for a browser that prefers Polish,
   // "en" there can only have come from the toggle, so it counts as a choice.
   var choseEnglishBefore = stored("language") === "en";
+  // Only an arrival moves. A reader coming from another page of the site asked
+  // for this one, as with the toggle's EN opened in a new tab, where no click
+  // stores the choice; and Back, Forward and a reload return to the page as
+  // it was.
+  var fromSite = document.referrer.indexOf(location.origin + "/") === 0;
+  var entry = performance.getEntriesByType("navigation")[0];
+  var returning = !!entry && (entry.type === "back_forward" || entry.type === "reload");
   if (
     location.pathname === "/" &&
-    choice !== "en" &&
-    choice !== "pl" &&
-    !choseEnglishBefore &&
-    preferred.indexOf("pl") === 0
+    !fromSite &&
+    !returning &&
+    (choice === "pl" || (choice !== "en" && !choseEnglishBefore && preferred.indexOf("pl") === 0))
   ) {
     location.replace("/pl" + location.search + location.hash);
   }
