@@ -49,6 +49,7 @@ const pl = {
     prompt: "Porozmawiaj z Vex.",
     inputPlaceholder: "Zapytaj Vex o Dawida",
     inputLabel: "Wiadomość do Vex",
+    toLatest: "Przewiń do najnowszej wiadomości",
     starters: ["Jakie ma doświadczenie z Kubernetesem?", "Opowiedz o jego badaniach doktorskich"],
     notice:
       "Vex to asystentka AI. Rozmowy przechowuję przez 24\u00a0miesiące, bez adresów IP, żeby poprawiać jej odpowiedzi.",

@@ -1,9 +1,12 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, MouseEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 
+import { useVex } from "@/contexts/VexContext";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { internalPath } from "@/lib/internalLink";
+import { MEDIA } from "@/lib/media";
 import { holdBackUnderline, normalizeMarkdown } from "@/lib/streamMarkdown";
 
 type MarkdownMessageProps = {
@@ -12,19 +15,40 @@ type MarkdownMessageProps = {
   streaming?: boolean;
 };
 
+/**
+ * A link to the site itself moves the page behind the chat. Beside the page
+ * the chat stays open; on a phone it covers the page, so it closes to show
+ * where the link led, and the page takes over the chat's history entry (see
+ * useBackToClose).
+ */
+const SiteLink = ({ to, ...props }: ComponentPropsWithoutRef<"a"> & { to: string }) => {
+  const { closeVex } = useVex();
+  const coversPage = !useMediaQuery(MEDIA.sm);
+  const onClick = (event: MouseEvent) => {
+    // A click that opens a new tab leaves this page as it is.
+    if (coversPage && !event.metaKey && !event.ctrlKey && !event.shiftKey) closeVex();
+  };
+  return <Link {...props} to={to} replace={coversPage || undefined} onClick={onClick} />;
+};
+
 // Made once: react-markdown uses each override as an element type, so a new
 // function every render would remount every link on every streamed chunk.
-// A link to the site itself moves the page behind the chat, which stays open;
-// any other leaves in a new tab.
+// A link that leaves the site opens in a new tab.
 const components = {
   a: ({ node: _node, href, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) => {
     const path = internalPath(href, window.location.origin);
     return path ? (
-      <Link {...props} to={path} />
+      <SiteLink {...props} to={path} />
     ) : (
       <a {...props} href={href} target="_blank" rel="noopener noreferrer" />
     );
   },
+  // A table too wide for the bubble scrolls within it, its words kept whole.
+  table: ({ node: _node, ...props }: ComponentPropsWithoutRef<"table"> & { node?: unknown }) => (
+    <div className="overflow-x-auto [overflow-wrap:normal]">
+      <table {...props} />
+    </div>
+  ),
 };
 
 /**

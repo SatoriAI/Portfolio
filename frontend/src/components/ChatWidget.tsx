@@ -1,5 +1,14 @@
 import React, { lazy, Suspense, useEffect, useId, useReducer, useRef, useState } from "react";
-import { AlertCircle, Bot, MessageSquare, Send, Square, Trash2, User } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDown,
+  Bot,
+  MessageSquare,
+  Send,
+  Square,
+  Trash2,
+  User,
+} from "lucide-react";
 
 import { BrandSymbol } from "@/components/brand/BrandLogo";
 import MessageActions from "@/components/chat/MessageActions";
@@ -11,10 +20,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { EMAIL } from "@/config/contact";
 import { endpoints } from "@/config/endpoints";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useLatest } from "@/hooks/use-latest";
 import { useMediaQuery, usePrefersReducedMotion } from "@/hooks/use-media-query";
 import { apiFetch } from "@/lib/apiClient";
 import { copyText } from "@/lib/clipboard";
+import { followsAfterScroll } from "@/lib/followScroll";
 import { matchesMedia, MEDIA } from "@/lib/media";
 import { markdownToPlainText } from "@/lib/text";
 import {
@@ -145,7 +156,15 @@ const ChatWidget = ({
   const csrfTokenRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
   const initialScrollDoneRef = useRef(false);
+  // Whether the chat keeps its newest text in view: until the reader scrolls
+  // up, and again once they are back at the end or ask something.
+  const [following, setFollowing] = useState(true);
+  const lastScrollTopRef = useRef(0);
+
+  // Below sm the panel covers the page, so Back closes it, as it would a page.
+  useBackToClose(isOpen && !wideScreen, onClose);
 
   // A key the backend turned away (left over from an older format, or edited)
   // is dropped, so the next question starts a new conversation instead of
@@ -181,6 +200,7 @@ const ChatWidget = ({
 
     // Ensure the first scroll after opening is instant (no animation)
     initialScrollDoneRef.current = false;
+    setFollowing(true);
 
     // Every open reloads the history (the server keeps only finished answers,
     // so one cut off by closing is gone, question and all), and a question
@@ -192,9 +212,10 @@ const ChatWidget = ({
     return () => dispatch({ type: "close" });
   }, [isOpen]);
 
-  // Scroll to bottom on open and on any message or loading change
+  // Scroll to bottom on open and on any message or loading change, unless the
+  // reader has scrolled up to read: then the "latest" button takes them down.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !following) return;
     // Defer to let DOM render
     const id = requestAnimationFrame(() => {
       bottomRef.current?.scrollIntoView({
@@ -206,7 +227,28 @@ const ChatWidget = ({
       if (!initialScrollDoneRef.current) initialScrollDoneRef.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, [isOpen, messages, isLoading, isStreaming, prefersReducedMotion]);
+  }, [isOpen, messages, isLoading, isStreaming, following, prefersReducedMotion]);
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const viewport = event.currentTarget;
+    const previousTop = lastScrollTopRef.current;
+    lastScrollTopRef.current = viewport.scrollTop;
+    setFollowing((now) => followsAfterScroll(now, previousTop, viewport));
+  };
+
+  const handleToLatest = () => {
+    setFollowing(true);
+    // The button goes, so focus moves on.
+    settleFocus();
+  };
+
+  // Where focus goes from a control the conversation replaces: the composer,
+  // or, where that would bring up the on-screen keyboard, the conversation,
+  // which also puts away a keyboard that is up, so the reply has the room.
+  const settleFocus = () => {
+    if (matchesMedia(MEDIA.finePointer)) textareaRef.current?.focus();
+    else logRef.current?.focus({ preventScroll: true });
+  };
 
   // The session key, from the question POST that precedes every stream. A
   // stored key the backend refuses is replaced, once: the question goes again
@@ -295,6 +337,8 @@ const ChatWidget = ({
   const activeContext = chat.active?.context;
   useEffect(() => {
     if (turn === undefined || activeQuestion === undefined) return;
+    // The reader asked: their question and its answer come into view.
+    setFollowing(true);
     const controller = new AbortController();
     void answerRef.current(
       { question: activeQuestion, context: activeContext },
@@ -310,9 +354,7 @@ const ChatWidget = ({
     dispatch({ type: "ask", question });
     setInputValue("");
     setPasteCut(false);
-    // Focus stays in the composer, also when the question came from a starter
-    // button, which the conversation replaces.
-    textareaRef.current?.focus();
+    settleFocus();
     // Reset textarea height back to a single line
     requestAnimationFrame(() => {
       const el = textareaRef.current;
@@ -566,30 +608,39 @@ const ChatWidget = ({
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col">
-            <ScrollArea className="flex-1 p-4">
+            {/* The content is a flex item, which would grow with a table or a
+              line of code and be clipped; held to the panel's width, each wide
+              thing scrolls or wraps in its bubble. */}
+            <ScrollArea
+              className="min-h-0 flex-1 p-4 [&_[data-radix-scroll-area-content]]:min-w-0"
+              viewportProps={{ onScroll: handleScroll }}
+            >
               {showEmptyState ? emptyState : aiNotice(false)}
               {/* The conversation is a log, but a silent one: streamed in word
                 by word, it would be read out word by word. A finished reply is
                 read once by the status region below; a failure by its alert. */}
               <div
+                ref={logRef}
+                tabIndex={-1}
                 role="log"
                 aria-live="off"
                 aria-label={t.chat.conversation}
-                className="space-y-4"
+                className="space-y-4 outline-none"
               >
                 {messages.map((message) => {
+                  // The widths are important: .prose sets max-w-none over them.
                   const bubble = (
                     <div
-                      className={`prose prose-sm rounded-xl px-4 prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
+                      className={`prose prose-sm min-w-0 rounded-xl px-4 [overflow-wrap:anywhere] prose-headings:font-semibold prose-headings:leading-tight prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2 prose-a:text-iris prose-a:underline prose-a:decoration-1 prose-a:underline-offset-2 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:rounded-lg prose-pre:bg-primary prose-pre:p-3 prose-pre:text-primary-foreground prose-ol:my-2 prose-ol:ml-5 prose-ol:list-decimal prose-ul:my-2 prose-ul:ml-5 prose-ul:list-disc prose-li:my-1 prose-hr:my-3 ${
                         message.isUser
-                          ? "prose-invert max-w-[85%] bg-chosen py-2 text-chosen-foreground"
+                          ? "prose-invert !max-w-[85%] bg-chosen py-2 text-chosen-foreground"
                           : message.error
-                            ? "border border-destructive/40 bg-blush py-2 text-foreground"
-                            : "border border-border bg-lavender/40 py-2 text-foreground"
+                            ? "!max-w-full border border-destructive/40 bg-blush py-2 text-foreground"
+                            : "!max-w-full border border-border bg-lavender/40 py-2 text-foreground"
                       }`}
                     >
                       {message.isUser ? (
-                        <p className="not-prose m-0 whitespace-pre-wrap break-words text-sm leading-6">
+                        <p className="not-prose m-0 whitespace-pre-wrap text-sm leading-6">
                           {message.text}
                         </p>
                       ) : message.noAnswer ? (
@@ -717,7 +768,18 @@ const ChatWidget = ({
               {notice}
             </div>
 
-            <div className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="relative border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              {!following && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleToLatest}
+                  aria-label={t.chat.toLatest}
+                  className="absolute bottom-full left-1/2 mb-3 -translate-x-1/2 shadow-lift motion-safe:active:-translate-x-1/2"
+                >
+                  <ArrowDown aria-hidden="true" />
+                </Button>
+              )}
               {/* One layout at any length: the text grows upward and the
                 button keeps its corner, so nothing jumps at the second line.
                 Focus is the field's own 2px iris edge; the caret marks it. */}
