@@ -33,8 +33,17 @@
   // language until the toggle changed it; for a browser that prefers Polish,
   // "en" there can only have come from the toggle, so it counts as a choice.
   var choseEnglishBefore = stored("language") === "en";
+  // Only an arrival moves. A reader coming from another page of the site asked
+  // for this one, as with the toggle's EN opened in a new tab, where no click
+  // stores the choice; and Back, Forward and a reload return to the page as
+  // it was.
+  var fromSite = document.referrer.indexOf(location.origin + "/") === 0;
+  var entry = performance.getEntriesByType("navigation")[0];
+  var returning = !!entry && (entry.type === "back_forward" || entry.type === "reload");
   if (
     location.pathname === "/" &&
+    !fromSite &&
+    !returning &&
     (choice === "pl" || (choice !== "en" && !choseEnglishBefore && preferred.indexOf("pl") === 0))
   ) {
     location.replace("/pl" + location.search + location.hash);

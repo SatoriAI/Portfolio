@@ -16,10 +16,18 @@ const boot = ({
   stored = {} as Record<string, string>,
   dark = false,
   storageThrows = false,
+  referrer = "",
+  navigation = "navigate" as string | null,
 } = {}) => {
-  const { pathname, search, hash } = new URL(path, "https://www.dawidhanrahan.com");
+  const { origin, pathname, search, hash } = new URL(path, "https://www.dawidhanrahan.com");
   const replaced: string[] = [];
-  const location = { pathname, search, hash, replace: (url: string) => void replaced.push(url) };
+  const location = {
+    origin,
+    pathname,
+    search,
+    hash,
+    replace: (url: string) => void replaced.push(url),
+  };
   const localStorage = {
     getItem: (key: string) => {
       if (storageThrows) throw new Error("blocked");
@@ -27,15 +35,18 @@ const boot = ({
     },
   };
   const navigator = { languages, language: languages[0] };
-  const document = { documentElement: { dataset: {} as Record<string, string> } };
+  const document = { referrer, documentElement: { dataset: {} as Record<string, string> } };
+  const performance = { getEntriesByType: () => (navigation ? [{ type: navigation }] : []) };
   const matchMedia = () => ({ matches: dark });
-  new Function("location", "localStorage", "navigator", "document", "matchMedia", source)(
-    location,
-    localStorage,
-    navigator,
-    document,
-    matchMedia,
-  );
+  new Function(
+    "location",
+    "localStorage",
+    "navigator",
+    "document",
+    "matchMedia",
+    "performance",
+    source,
+  )(location, localStorage, navigator, document, matchMedia, performance);
   return { replaced, theme: document.documentElement.dataset.theme };
 };
 
@@ -70,6 +81,23 @@ describe("boot.js, the language", () => {
     // browser "en" there came from the toggle; "pl" there is just the default.
     expect(boot({ languages: polish, stored: { language: "en" } }).replaced).toEqual([]);
     expect(boot({ languages: polish, stored: { language: "pl" } }).replaced).toEqual(["/pl"]);
+  });
+
+  it("moves only an arrival: not a link from the site, nor Back, Forward or a reload", () => {
+    for (const stored of [{}, { [LANGUAGE_CHOICE_KEY]: "pl" }]) {
+      const reader = { languages: polish, stored };
+      const site = "https://www.dawidhanrahan.com";
+      expect(boot({ ...reader, referrer: `${site}/pl` }).replaced).toEqual([]);
+      for (const navigation of ["back_forward", "reload"]) {
+        expect(boot({ ...reader, navigation }).replaced).toEqual([]);
+      }
+      // From elsewhere, a host merely starting like ours included, or in a
+      // browser that does not say how it got here.
+      for (const referrer of ["https://www.google.com/", `${site}.example/`]) {
+        expect(boot({ ...reader, referrer }).replaced).toEqual(["/pl"]);
+      }
+      expect(boot({ ...reader, navigation: null }).replaced).toEqual(["/pl"]);
+    }
   });
 
   it("never moves any other address, nor a browser that prefers another language", () => {
